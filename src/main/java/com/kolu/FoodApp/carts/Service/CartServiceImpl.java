@@ -84,7 +84,7 @@ public class CartServiceImpl implements CartService {
         Menu menu = menuRepository.findById(menuId).orElseThrow(()->new NotFoundException("Khong tim thay menu"));
         log.info("Menu items found: {}", menu.getName());
 
-        Cart cart = cartRepository.findByUser_Id(userId) // lay gio hang cua user, neu chua co thi tao moi
+        Cart cart = cartRepository.findByUserIdForUpdate(userId) // lay gio hang cua user, neu chua co thi tao moi
                 .orElseGet(() -> {
                     Cart newCart = Cart.builder().user(user).cartItems(new ArrayList<>()).build();
                     return cartRepository.save(newCart);
@@ -115,7 +115,7 @@ public class CartServiceImpl implements CartService {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Test user not found"));
 
-        Cart cart = cartRepository.findByUser_Id(userId)
+        Cart cart = cartRepository.findByUserIdForUpdate(userId)
                 .orElseThrow(() -> new NotFoundException("không tìm thấy giỏ hàng cho người dùng với ID: " + userId));
         CartItem cartItem = cart.getCartItems().stream().filter(item -> item.getMenu().equals(menuId)).findFirst().orElseThrow(()-> new NotFoundException("không tìm thấy món trong giỏ hàng với menuId: " + menuId));
         cartItem.setQuantity(cartItem.getQuantity() + 1);
@@ -131,7 +131,7 @@ public class CartServiceImpl implements CartService {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Test user not found"));
 
-        Cart cart = cartRepository.findByUser_Id(userId)
+        Cart cart = cartRepository.findByUserIdForUpdate(userId)
                 .orElseThrow(() -> new NotFoundException("không tìm thấy giỏ hàng cho người dùng với ID: " + userId));
         CartItem cartItem = cart.getCartItems().stream().filter(item -> item.getMenu().equals(menuId)).findFirst().orElseThrow(()-> new NotFoundException("không tìm thấy món trong giỏ hàng với menuId: " + menuId));
         if(cartItem.getQuantity() > 1){
@@ -153,7 +153,7 @@ public class CartServiceImpl implements CartService {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Test user not found"));
 
-        Cart cart = cartRepository.findByUser_Id(userId).orElseThrow(() -> new NotFoundException("không tìm thấy giỏ hàng cho người dùng với ID: " + userId));
+        Cart cart = cartRepository.findByUserIdForUpdate(userId).orElseThrow(() -> new NotFoundException("không tìm thấy giỏ hàng cho người dùng với ID: " + userId));
         CartItem cartItem = cartItemRepository.findById(cartItemId).orElseThrow(()-> new NotFoundException("không tìm thấy món trong giỏ hàng với cartItemId: " + cartItemId));
         cart.getCartItems().remove(cartItem);
         cartItemRepository.delete(cartItem);
@@ -167,7 +167,7 @@ public class CartServiceImpl implements CartService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Test user not found"));
-        Cart cart = cartRepository.findByUser_Id(userId).orElseThrow(() -> new NotFoundException("không tìm thấy giỏ hàng cho người dùng với ID: " + userId));
+        Cart cart = cartRepository.findByUserIdForUpdate(userId).orElseThrow(() -> new NotFoundException("không tìm thấy giỏ hàng cho người dùng với ID: " + userId));
         cartItemRepository.deleteAll(cart.getCartItems());
         cart.getCartItems().clear();
         cartRepository.save(cart);
