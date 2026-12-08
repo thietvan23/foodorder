@@ -1,9 +1,14 @@
 package com.haui.FoodApp.payment.service;
 
+import com.haui.FoodApp.payment.dto.PaymentResult;
+import com.haui.FoodApp.payment.entity.Payment;
 import com.haui.FoodApp.response.Response;
 
+import java.util.List;
 import java.util.Map;
 
 public interface PaymentService {
-    Response<Map<String, String>> initializePayment(Long orderId, Long userId, String clientIp);
+    Payment simulate(Long userId, Long orderId, boolean success);
+    List<PaymentResult> getAllPayments();
+    Payment getPaymentById(Long id);
 }
