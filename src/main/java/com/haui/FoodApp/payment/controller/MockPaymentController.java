@@ -39,24 +39,13 @@ public class MockPaymentController {
                 .build();
     }
     @GetMapping("/all")
-    public ResponseEntity<List<PaymentResult>> all(){
+    public ResponseEntity<Response<List<PaymentResult>>> all(){
         return ResponseEntity.ok(paymentService.getAllPayments());
     }
     @GetMapping("/{paymentId}")
     public ResponseEntity<Response<PaymentResult>> findById(@PathVariable("paymentId") Long paymentId){
-        Payment payment = paymentService.getPaymentById(paymentId);
-        PaymentResult paymentResult = new PaymentResult(
-                payment.getOrder().getId(),
-                payment.getTransactionId(),
-                payment.getAmount(),
-                payment.getPaymentStatus()
-        );
-        Response<PaymentResult> response = Response.<PaymentResult>builder()
-                .statusCode(200)
-                .message("Lấy thông tin thanh toán thành công")
-                .data(paymentResult)
-                .build();
-        return ResponseEntity.ok(response);
+
+        return ResponseEntity.ok(paymentService.getPaymentById(paymentId));
     }
 
 

@@ -9,6 +9,6 @@ import java.util.Map;
 
 public interface PaymentService {
     Payment simulate(Long userId, Long orderId, boolean success);
-    List<PaymentResult> getAllPayments();
-    Payment getPaymentById(Long id);
+    Response<List<PaymentResult>> getAllPayments();
+    Response<PaymentResult> getPaymentById(Long id);
 }

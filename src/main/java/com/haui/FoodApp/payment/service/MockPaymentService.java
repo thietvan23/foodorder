@@ -10,6 +10,7 @@ import com.haui.FoodApp.order.repository.OrderRepository;
 import com.haui.FoodApp.payment.dto.PaymentResult;
 import com.haui.FoodApp.payment.entity.Payment;
 import com.haui.FoodApp.payment.repository.PaymentRepository;
+import com.haui.FoodApp.response.Response;
 import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;
 import org.springframework.context.annotation.Profile;
@@ -73,20 +74,31 @@ public class MockPaymentService implements  PaymentService {
 
     @Transactional(readOnly = true)
     @Override
-    public List<PaymentResult> getAllPayments(){
+    public Response<List<PaymentResult>> getAllPayments(){
         User currentUser = userRepository.findById(1L).orElseThrow(()->new NotFoundException("không tim thấy tài khoản"));
         List<Payment> payments = paymentRepository.findAll();
-        List<PaymentResult> paymentResultList = payments.stream().map(payment -> {
-            PaymentResult paymentResult = modelMapper.map(payment, PaymentResult.class);
-            return  paymentResult;
-        }).toList();
-        return paymentResultList;
+        List<PaymentResult> paymentResultList = new ArrayList<>();
+        for(Payment payment : payments){
+            paymentResultList.add(new PaymentResult(
+                    payment.getOrder().getId(),
+                    payment.getTransactionId(),
+                    payment.getAmount(),
+                    payment.getPaymentStatus())
+            );
+        }
+        return Response.<List<PaymentResult>>builder().statusCode(HttpStatus.OK.value()).message("Lấy tất cả giao dịch thành công").data(paymentResultList).build();
     }
     @Transactional
     @Override
-    public Payment getPaymentById(Long id){
+    public Response<PaymentResult> getPaymentById(Long id){
         User currentUser = userRepository.findById(1L).orElseThrow(()->new NotFoundException("không tim thấy tài khoản"));
         Payment payment = paymentRepository.findById(id).orElseThrow(() -> new NotFoundException("Không tìm thấy giao dịch"));
-        return payment;
+        PaymentResult paymentResult = new PaymentResult(
+                payment.getOrder().getId(),
+                payment.getTransactionId(),
+                payment.getAmount(),
+                payment.getPaymentStatus()
+        );
+        return Response.<PaymentResult>builder().statusCode(HttpStatus.OK.value()).message("Lấy giao dịch thành công").data(paymentResult).build();
     }
 }
