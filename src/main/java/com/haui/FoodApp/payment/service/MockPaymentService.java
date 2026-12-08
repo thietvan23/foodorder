@@ -1,12 +1,17 @@
 package com.haui.FoodApp.payment.service;
 
+import com.haui.FoodApp.auth_users.entity.User;
+import com.haui.FoodApp.auth_users.repository.UserRepository;
 import com.haui.FoodApp.enums.PaymentGateway;
 import com.haui.FoodApp.enums.PaymentStatus;
+import com.haui.FoodApp.exception.NotFoundException;
 import com.haui.FoodApp.order.entity.Order;
 import com.haui.FoodApp.order.repository.OrderRepository;
+import com.haui.FoodApp.payment.dto.PaymentResult;
 import com.haui.FoodApp.payment.entity.Payment;
 import com.haui.FoodApp.payment.repository.PaymentRepository;
 import lombok.RequiredArgsConstructor;
+import org.modelmapper.ModelMapper;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -14,18 +19,23 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 @Service
 @Profile("mock-payment")
 @RequiredArgsConstructor
-public class MockPaymentService {
+public class MockPaymentService implements  PaymentService {
     private final OrderRepository orderRepository;
     private final PaymentRepository paymentRepository;
+    private final UserRepository userRepository;
+    private final ModelMapper modelMapper;
 
 
     @Transactional
+    @Override
     public Payment simulate(Long userId, Long orderId, boolean success){
         Order order = orderRepository.findByIdForPayment(orderId).filter(found -> found.getUser().getId().equals(userId)).orElseThrow(()-> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hàng"));
         PaymentStatus result;
@@ -61,4 +71,22 @@ public class MockPaymentService {
         return paymentRepository.save(payment);
     }
 
+    @Transactional(readOnly = true)
+    @Override
+    public List<PaymentResult> getAllPayments(){
+        User currentUser = userRepository.findById(1L).orElseThrow(()->new NotFoundException("không tim thấy tài khoản"));
+        List<Payment> payments = paymentRepository.findAll();
+        List<PaymentResult> paymentResultList = payments.stream().map(payment -> {
+            PaymentResult paymentResult = modelMapper.map(payment, PaymentResult.class);
+            return  paymentResult;
+        }).toList();
+        return paymentResultList;
+    }
+    @Transactional
+    @Override
+    public Payment getPaymentById(Long id){
+        User currentUser = userRepository.findById(1L).orElseThrow(()->new NotFoundException("không tim thấy tài khoản"));
+        Payment payment = paymentRepository.findById(id).orElseThrow(() -> new NotFoundException("Không tìm thấy giao dịch"));
+        return payment;
+    }
 }
