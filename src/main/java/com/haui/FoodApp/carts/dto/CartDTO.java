@@ -9,11 +9,13 @@ import java.util.List;
 
 @Data
 @JsonInclude(JsonInclude.Include.NON_NULL)
-@JsonIgnoreProperties(ignoreUnknown = true) //bỏ quan các trường thừa khi client gửi
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class CartDTO {
     private Long id;
-    List<CartItemDTO> cartItems;
-    private Long menuId;
-    private int quantity;
+
+    private List<CartItemDTO> cartItems;
+
+    private long quantity;
+
     private BigDecimal totalAmount;
 }

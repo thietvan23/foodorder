@@ -6,7 +6,6 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import lombok.Data;
-import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
 
@@ -29,9 +28,5 @@ public class MenuDTO {
 
     @NotNull(message = "Category ID is required")
     private Long categoryId;
-
-    private MultipartFile imageFile;
-
-    //TODO: add reviewDTO list
 
 }

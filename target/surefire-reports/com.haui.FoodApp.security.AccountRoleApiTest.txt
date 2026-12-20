@@ -1,0 +1,4 @@
+-------------------------------------------------------------------------------
+Test set: com.haui.FoodApp.security.AccountRoleApiTest
+-------------------------------------------------------------------------------
+Tests run: 30, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 6.629 s -- in com.haui.FoodApp.security.AccountRoleApiTest

@@ -1,0 +1,1530 @@
+{
+  "info": {
+    "name": "FoodApp • UC04–UC07",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Chỉ chạy trên database thử nghiệm riêng. Nhóm 04 vô hiệu hóa USER. Nhóm 05 yêu cầu chỉ còn một ADMIN thử nghiệm. Đọc docs/PHASE2.md trước khi chạy."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8090",
+      "type": "string"
+    },
+    {
+      "key": "email",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "password",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "newEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "newPassword",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminPassword",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "roleId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "assignedRoleId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "userRoleId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminRoleId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "roleName",
+      "value": "STAFF",
+      "type": "string"
+    },
+    {
+      "key": "renamedRole",
+      "value": "MANAGER",
+      "type": "string"
+    },
+    {
+      "key": "savedUrl",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 • Hồ sơ",
+      "item": [
+        {
+          "name": "UC01 • Tạo USER thử nghiệm",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/register",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"name\": \"Stage Two\",\n  \"phoneNumber\": \"0912345678\",\n  \"address\": \"Ha Noi\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"HTTP 201\", () => { pm.response.to.have.status(201); pm.expect(body.statusCode).to.eql(201); });",
+                  "pm.test(\"Không có mật khẩu\", () => pm.expect(pm.response.text()).not.to.match(/\"(password|currentPassword)\"\\s*:/i));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "UC02 • Đăng nhập USER",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"HTTP 200\", () => { pm.response.to.have.status(200); pm.expect(body.statusCode).to.eql(200); });",
+                  "pm.test(\"Không có mật khẩu\", () => pm.expect(pm.response.text()).not.to.match(/\"(password|currentPassword)\"\\s*:/i));",
+                  "if (pm.response.code === 200) pm.collectionVariables.set(\"token\", body.data.token); else pm.collectionVariables.unset(\"token\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "UC03 • Tài khoản hiện tại",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/users/account",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"HTTP 200\", () => { pm.response.to.have.status(200); pm.expect(body.statusCode).to.eql(200); });",
+                  "pm.test(\"Không có mật khẩu\", () => pm.expect(pm.response.text()).not.to.match(/\"(password|currentPassword)\"\\s*:/i));",
+                  "pm.test(\"Email\", () => pm.expect(body.data.email).to.eql(pm.variables.get('email')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC01 • Cập nhật tên",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/users/update",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "name",
+                  "type": "text",
+                  "value": "Linh"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"HTTP 200\", () => { pm.response.to.have.status(200); pm.expect(body.statusCode).to.eql(200); });",
+                  "pm.test(\"Không có mật khẩu\", () => pm.expect(pm.response.text()).not.to.match(/\"(password|currentPassword)\"\\s*:/i));",
+                  "pm.test(\"Tên\", () => pm.expect(body.data.name).to.eql('Linh'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC02 • Cập nhật địa chỉ",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/users/update",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "address",
+                  "type": "text",
+                  "value": "Hai Phong"
+                },
+                {
+                  "key": "phoneNumber",
+                  "type": "text",
+                  "value": "0912345679"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"HTTP 200\", () => { pm.response.to.have.status(200); pm.expect(body.statusCode).to.eql(200); });",
+                  "pm.test(\"Không có mật khẩu\", () => pm.expect(pm.response.text()).not.to.match(/\"(password|currentPassword)\"\\s*:/i));",
+                  "pm.test(\"Địa chỉ\", () => pm.expect(body.data.address).to.eql('Hai Phong'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC24 • Không tự nâng quyền",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/users/update",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "name",
+                  "type": "text",
+                  "value": "Linh"
+                },
+                {
+                  "key": "roles",
+                  "type": "text",
+                  "value": "ADMIN"
+                },
+                {
+                  "key": "isActive",
+                  "type": "text",
+                  "value": "false"
+                },
+                {
+                  "key": "id",
+                  "type": "text",
+                  "value": "101"
+                },
+                {
+                  "key": "profileUrl",
+                  "type": "text",
+                  "value": "https://invalid.example/avatar"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"HTTP 200\", () => { pm.response.to.have.status(200); pm.expect(body.statusCode).to.eql(200); });",
+                  "pm.test(\"Không có mật khẩu\", () => pm.expect(pm.response.text()).not.to.match(/\"(password|currentPassword)\"\\s*:/i));",
+                  "pm.test(\"Chỉ USER\", () => pm.expect(body.data.roles).to.eql(['USER']));",
+                  "pm.test(\"Đang hoạt động\", () => pm.expect(body.data.isActive).to.eql(true));",
+                  "pm.test(\"Không nhận URL\", () => pm.expect(body.data.profileUrl).not.to.eql('https://invalid.example/avatar'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC10 • Thiếu JWT",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/users/update",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "name",
+                  "type": "text",
+                  "value": "Guest"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"HTTP 401\", () => { pm.response.to.have.status(401); pm.expect(body.statusCode).to.eql(401); });",
+                  "pm.test(\"Không có mật khẩu\", () => pm.expect(pm.response.text()).not.to.match(/\"(password|currentPassword)\"\\s*:/i));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC04 • Email trùng",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/users/update",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "email",
+                  "type": "text",
+                  "value": "{{adminEmail}}"
+                },
+                {
+                  "key": "currentPassword",
+                  "type": "text",
+                  "value": "{{password}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"HTTP 409\", () => { pm.response.to.have.status(409); pm.expect(body.statusCode).to.eql(409); });",
+                  "pm.test(\"Không có mật khẩu\", () => pm.expect(pm.response.text()).not.to.match(/\"(password|currentPassword)\"\\s*:/i));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC06 • Sai mật khẩu hiện tại",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/users/update",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "password",
+                  "type": "text",
+                  "value": "{{newPassword}}"
+                },
+                {
+                  "key": "currentPassword",
+                  "type": "text",
+                  "value": "{{password}}x"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"HTTP 403\", () => { pm.response.to.have.status(403); pm.expect(body.statusCode).to.eql(403); });",
+                  "pm.test(\"Không có mật khẩu\", () => pm.expect(pm.response.text()).not.to.match(/\"(password|currentPassword)\"\\s*:/i));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC03 • Thay email",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/users/update",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "email",
+                  "type": "text",
+                  "value": "{{newEmail}}"
+                },
+                {
+                  "key": "currentPassword",
+                  "type": "text",
+                  "value": "{{password}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"HTTP 200\", () => { pm.response.to.have.status(200); pm.expect(body.statusCode).to.eql(200); });",
+                  "pm.test(\"Không có mật khẩu\", () => pm.expect(pm.response.text()).not.to.match(/\"(password|currentPassword)\"\\s*:/i));",
+                  "pm.test(\"Email mới\", () => pm.expect(body.data.email).to.eql(pm.variables.get('newEmail')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "JWT trước khi đổi email",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/users/account",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"HTTP 401\", () => { pm.response.to.have.status(401); pm.expect(body.statusCode).to.eql(401); });",
+                  "pm.test(\"Không có mật khẩu\", () => pm.expect(pm.response.text()).not.to.match(/\"(password|currentPassword)\"\\s*:/i));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng nhập lại sau đổi email",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{newEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"HTTP 200\", () => { pm.response.to.have.status(200); pm.expect(body.statusCode).to.eql(200); });",
+                  "pm.test(\"Không có mật khẩu\", () => pm.expect(pm.response.text()).not.to.match(/\"(password|currentPassword)\"\\s*:/i));",
+                  "if (pm.response.code === 200) pm.collectionVariables.set(\"token\", body.data.token); else pm.collectionVariables.unset(\"token\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC05 • Thay mật khẩu",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/users/update",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "password",
+                  "type": "text",
+                  "value": "{{newPassword}}"
+                },
+                {
+                  "key": "currentPassword",
+                  "type": "text",
+                  "value": "{{password}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"HTTP 200\", () => { pm.response.to.have.status(200); pm.expect(body.statusCode).to.eql(200); });",
+                  "pm.test(\"Không có mật khẩu\", () => pm.expect(pm.response.text()).not.to.match(/\"(password|currentPassword)\"\\s*:/i));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng nhập với mật khẩu mới",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{newEmail}}\",\n  \"password\": \"{{newPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"HTTP 200\", () => { pm.response.to.have.status(200); pm.expect(body.statusCode).to.eql(200); });",
+                  "pm.test(\"Không có mật khẩu\", () => pm.expect(pm.response.text()).not.to.match(/\"(password|currentPassword)\"\\s*:/i));",
+                  "if (pm.response.code === 200) pm.collectionVariables.set(\"token\", body.data.token); else pm.collectionVariables.unset(\"token\");"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 • Ảnh đại diện",
+      "item": [
+        {
+          "name": "TC08 • Tệp sai định dạng",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/users/update",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "imageFile",
+                  "type": "file",
+                  "src": "invalid.png"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"HTTP 415\", () => { pm.response.to.have.status(415); pm.expect(body.statusCode).to.eql(415); });",
+                  "pm.test(\"Không có mật khẩu\", () => pm.expect(pm.response.text()).not.to.match(/\"(password|currentPassword)\"\\s*:/i));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC09 • Tệp lớn hơn 5 MB",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/users/update",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "imageFile",
+                  "type": "file",
+                  "src": "oversize.png"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"HTTP 413\", () => { pm.response.to.have.status(413); pm.expect(body.statusCode).to.eql(413); });",
+                  "pm.test(\"Không có mật khẩu\", () => pm.expect(pm.response.text()).not.to.match(/\"(password|currentPassword)\"\\s*:/i));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC07 • Ảnh hợp lệ",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/users/update",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "imageFile",
+                  "type": "file",
+                  "src": "avatar.png"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"HTTP 200\", () => { pm.response.to.have.status(200); pm.expect(body.statusCode).to.eql(200); });",
+                  "pm.test(\"Không có mật khẩu\", () => pm.expect(pm.response.text()).not.to.match(/\"(password|currentPassword)\"\\s*:/i));",
+                  "pm.test(\"URL ảnh\", () => pm.expect(body.data.profileUrl).to.include('/profile/'));",
+                  "if (body.data?.profileUrl) pm.collectionVariables.set(\"savedUrl\",body.data.profileUrl);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 • Quản trị",
+      "item": [
+        {
+          "name": "TC15 • USER không xem danh sách người dùng",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/users/all",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"HTTP 403\", () => { pm.response.to.have.status(403); pm.expect(body.statusCode).to.eql(403); });",
+                  "pm.test(\"Không có mật khẩu\", () => pm.expect(pm.response.text()).not.to.match(/\"(password|currentPassword)\"\\s*:/i));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC23 • USER không xem vai trò",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/roles",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"HTTP 403\", () => { pm.response.to.have.status(403); pm.expect(body.statusCode).to.eql(403); });",
+                  "pm.test(\"Không có mật khẩu\", () => pm.expect(pm.response.text()).not.to.match(/\"(password|currentPassword)\"\\s*:/i));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng nhập ADMIN",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"HTTP 200\", () => { pm.response.to.have.status(200); pm.expect(body.statusCode).to.eql(200); });",
+                  "pm.test(\"Không có mật khẩu\", () => pm.expect(pm.response.text()).not.to.match(/\"(password|currentPassword)\"\\s*:/i));",
+                  "if (pm.response.code === 200) pm.collectionVariables.set(\"adminToken\", body.data.token); else pm.collectionVariables.unset(\"adminToken\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC14 • Danh sách người dùng",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/users/all",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"HTTP 200\", () => { pm.response.to.have.status(200); pm.expect(body.statusCode).to.eql(200); });",
+                  "pm.test(\"Không có mật khẩu\", () => pm.expect(pm.response.text()).not.to.match(/\"(password|currentPassword)\"\\s*:/i));",
+                  "pm.test(\"Danh sách\", () => pm.expect(body.data).to.be.an('array'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC16 • Xem vai trò",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/roles",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"HTTP 200\", () => { pm.response.to.have.status(200); pm.expect(body.statusCode).to.eql(200); });",
+                  "pm.test(\"Không có mật khẩu\", () => pm.expect(pm.response.text()).not.to.match(/\"(password|currentPassword)\"\\s*:/i));",
+                  "for (const role of body.data) { if (role.role === 'USER') pm.collectionVariables.set('userRoleId',role.id); if (role.role === 'ADMIN') pm.collectionVariables.set('adminRoleId',role.id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC17 • Tạo vai trò",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/roles",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"{{roleName}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"HTTP 201\", () => { pm.response.to.have.status(201); pm.expect(body.statusCode).to.eql(201); });",
+                  "pm.test(\"Không có mật khẩu\", () => pm.expect(pm.response.text()).not.to.match(/\"(password|currentPassword)\"\\s*:/i));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set('roleId',body.data.id); else pm.collectionVariables.unset('roleId');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC18 • Vai trò trùng",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/roles",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"{{roleName}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"HTTP 409\", () => { pm.response.to.have.status(409); pm.expect(body.statusCode).to.eql(409); });",
+                  "pm.test(\"Không có mật khẩu\", () => pm.expect(pm.response.text()).not.to.match(/\"(password|currentPassword)\"\\s*:/i));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC19 • Đổi tên vai trò",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/roles",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": {{roleId}},\n  \"role\": \"{{renamedRole}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"HTTP 200\", () => { pm.response.to.have.status(200); pm.expect(body.statusCode).to.eql(200); });",
+                  "pm.test(\"Không có mật khẩu\", () => pm.expect(pm.response.text()).not.to.match(/\"(password|currentPassword)\"\\s*:/i));",
+                  "pm.test(\"Tên mới\", () => pm.expect(body.data.role).to.eql(pm.variables.get('renamedRole').toUpperCase()));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC20 • Xóa vai trò vừa tạo",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/roles/{{roleId}}",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"HTTP 200\", () => { pm.response.to.have.status(200); pm.expect(body.statusCode).to.eql(200); });",
+                  "pm.test(\"Không có mật khẩu\", () => pm.expect(pm.response.text()).not.to.match(/\"(password|currentPassword)\"\\s*:/i));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC21 • Vai trò đã gán",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/roles/{{assignedRoleId}}",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"HTTP 409\", () => { pm.response.to.have.status(409); pm.expect(body.statusCode).to.eql(409); });",
+                  "pm.test(\"Không có mật khẩu\", () => pm.expect(pm.response.text()).not.to.match(/\"(password|currentPassword)\"\\s*:/i));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC22 • Bảo vệ USER",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/roles/{{userRoleId}}",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"HTTP 409\", () => { pm.response.to.have.status(409); pm.expect(body.statusCode).to.eql(409); });",
+                  "pm.test(\"Không có mật khẩu\", () => pm.expect(pm.response.text()).not.to.match(/\"(password|currentPassword)\"\\s*:/i));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC22 • Bảo vệ ADMIN",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/roles/{{adminRoleId}}",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"HTTP 409\", () => { pm.response.to.have.status(409); pm.expect(body.statusCode).to.eql(409); });",
+                  "pm.test(\"Không có mật khẩu\", () => pm.expect(pm.response.text()).not.to.match(/\"(password|currentPassword)\"\\s*:/i));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 • Vô hiệu hóa USER thử nghiệm",
+      "item": [
+        {
+          "name": "TC11 • Vô hiệu hóa tài khoản của mình",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/users/deactivate",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"HTTP 200\", () => { pm.response.to.have.status(200); pm.expect(body.statusCode).to.eql(200); });",
+                  "pm.test(\"Không có mật khẩu\", () => pm.expect(pm.response.text()).not.to.match(/\"(password|currentPassword)\"\\s*:/i));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC12 • Không thể đăng nhập lại",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{newEmail}}\",\n  \"password\": \"{{newPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"HTTP 401\", () => { pm.response.to.have.status(401); pm.expect(body.statusCode).to.eql(401); });",
+                  "pm.test(\"Không có mật khẩu\", () => pm.expect(pm.response.text()).not.to.match(/\"(password|currentPassword)\"\\s*:/i));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC13 • JWT cũ bị từ chối",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/users/account",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"HTTP 401\", () => { pm.response.to.have.status(401); pm.expect(body.statusCode).to.eql(401); });",
+                  "pm.test(\"Không có mật khẩu\", () => pm.expect(pm.response.text()).not.to.match(/\"(password|currentPassword)\"\\s*:/i));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ADMIN thấy tài khoản đã vô hiệu hóa",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/users/all",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"HTTP 200\", () => { pm.response.to.have.status(200); pm.expect(body.statusCode).to.eql(200); });",
+                  "pm.test(\"Không có mật khẩu\", () => pm.expect(pm.response.text()).not.to.match(/\"(password|currentPassword)\"\\s*:/i));",
+                  "pm.test(\"Tài khoản còn tồn tại\", () => pm.expect(body.data.find(account => account.email === pm.variables.get('newEmail')).isActive).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 • Chỉ chạy riêng trên database thử nghiệm có đúng một ADMIN",
+      "item": [
+        {
+          "name": "TC26 • Chặn vô hiệu hóa ADMIN cuối",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/users/deactivate",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"HTTP 409\", () => { pm.response.to.have.status(409); pm.expect(body.statusCode).to.eql(409); });",
+                  "pm.test(\"Không có mật khẩu\", () => pm.expect(pm.response.text()).not.to.match(/\"(password|currentPassword)\"\\s*:/i));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06 • Chạy trước nhóm 04 khi dịch vụ S3 không khả dụng",
+      "item": [
+        {
+          "name": "Ghi nhận URL hiện tại",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/users/account",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"HTTP 200\", () => { pm.response.to.have.status(200); pm.expect(body.statusCode).to.eql(200); });",
+                  "pm.test(\"Không có mật khẩu\", () => pm.expect(pm.response.text()).not.to.match(/\"(password|currentPassword)\"\\s*:/i));",
+                  "pm.collectionVariables.set('savedUrl',body.data.profileUrl || '');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC25 • Lỗi lưu ảnh hợp lệ",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/users/update",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "imageFile",
+                  "type": "file",
+                  "src": "avatar.png"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"HTTP 503\", () => { pm.response.to.have.status(503); pm.expect(body.statusCode).to.eql(503); });",
+                  "pm.test(\"Không có mật khẩu\", () => pm.expect(pm.response.text()).not.to.match(/\"(password|currentPassword)\"\\s*:/i));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ảnh cũ được giữ nguyên",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/users/account",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"HTTP 200\", () => { pm.response.to.have.status(200); pm.expect(body.statusCode).to.eql(200); });",
+                  "pm.test(\"Không có mật khẩu\", () => pm.expect(pm.response.text()).not.to.match(/\"(password|currentPassword)\"\\s*:/i));",
+                  "pm.test(\"URL giữ nguyên\", () => pm.expect(body.data.profileUrl || '').to.eql(pm.collectionVariables.get('savedUrl')));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
