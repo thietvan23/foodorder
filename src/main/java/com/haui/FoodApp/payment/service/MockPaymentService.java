@@ -22,6 +22,7 @@ import com.haui.FoodApp.exception.ConflictException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -37,18 +38,22 @@ public class MockPaymentService implements PaymentService {
     public Payment simulate(Long orderId, boolean success){
         Order order = orderRepository.findByIdForPayment(orderId, currentUserService.getCurrentUserId())
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy đơn hàng"));
+        PaymentStatus result = success ? PaymentStatus.COMPLETED : PaymentStatus.FAILED;
+        Optional<Payment> existingPayment = paymentRepository.findByOrder_Id(orderId);
+        if (existingPayment.isPresent()) {
+            Payment payment = existingPayment.get();
+            // Gửi lại cùng kết quả chỉ trả giao dịch đã lưu, không thu tiền lần nữa.
+            if (payment.getPaymentGateway() == PaymentGateway.MOCK
+                    && payment.getPaymentStatus() == result && order.getPaymentStatus() == result) {
+                return payment;
+            }
+            throw new ConflictException("Đơn hàng đã có bản ghi thanh toán");
+        }
         if (order.getOrderStatus() == OrderStatus.CANCELLED || order.getOrderStatus() == OrderStatus.FAILED) {
             throw new ConflictException("Không thể thanh toán đơn đã hủy hoặc thất bại");
         }
-        PaymentStatus result;
-        if(success){
-            result = PaymentStatus.COMPLETED;
-        }else {
-            result = PaymentStatus.FAILED;
-        }
-        if (paymentRepository.findByOrder_Id(orderId).isPresent()
-                || order.getPaymentStatus() != PaymentStatus.PENDING) {
-            throw new ConflictException("Đơn hàng đã có kết quả thanh toán");
+        if (order.getPaymentStatus() != PaymentStatus.PENDING) {
+            throw new ConflictException("Đơn hàng đã được thanh toán hoặc thất bại");
         }
         Payment payment = Payment.builder()
                 .order(order)

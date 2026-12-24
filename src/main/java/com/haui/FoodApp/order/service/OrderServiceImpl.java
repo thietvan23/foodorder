@@ -37,6 +37,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional(readOnly = true)
@@ -59,7 +60,8 @@ public class OrderServiceImpl implements OrderService {
         User customer = userRepository.findForUpdateById(userId)
                 .filter(User::isActive)
                 .orElseThrow(() -> new AuthenticationCredentialsNotFoundException("Cần đăng nhập lại"));
-        if (customer.getAddress() == null || customer.getAddress().isBlank()) {
+        String deliveryAddress = customer.getAddress();
+        if (deliveryAddress == null || deliveryAddress.isBlank()) {
             throw new NotFoundException("Không tìm thấy địa chỉ giao hàng");
         }
 
@@ -71,36 +73,34 @@ public class OrderServiceImpl implements OrderService {
         }
 
         // PostgreSQL cấp thời điểm đặt hàng qua @CreationTimestamp trên Order.
-        Order order = Order.builder()
-                .user(customer)
-                .orderStatus(OrderStatus.INITIALIZED)
-                .paymentStatus(PaymentStatus.PENDING)
-                .orderItems(new ArrayList<>())
-                .build();
-
-        // Chốt giá trong giỏ và tính lại từng dòng trước khi cộng vào tổng đơn.
-        BigDecimal totalAmount = BigDecimal.ZERO;
-        for (CartItem cartItem : cartItems) {
+        List<OrderItem> orderItems = cartItems.stream().map(cartItem -> {
             int quantity = cartItem.getQuantity();
             BigDecimal pricePerUnit = cartItem.getPricePerUnit();
             if (quantity <= 0 || pricePerUnit == null || pricePerUnit.signum() < 0) {
                 throw new BadRequestException("Số lượng hoặc đơn giá trong giỏ hàng không hợp lệ");
             }
-
-            BigDecimal subtotal = pricePerUnit.multiply(BigDecimal.valueOf(quantity));
-            OrderItem orderItem = OrderItem.builder()
-                    .order(order)
+            return OrderItem.builder()
                     .menu(cartItem.getMenu())
-                    .quantity(quantity)
                     .pricePerUnit(pricePerUnit)
-                    .subtotal(subtotal)
+                    .quantity(quantity)
+                    .subtotal(pricePerUnit.multiply(BigDecimal.valueOf(quantity)))
                     .build();
-            order.getOrderItems().add(orderItem);
-            totalAmount = totalAmount.add(subtotal);
-        }
-        order.setTotalAmount(totalAmount);
+        }).collect(Collectors.toCollection(ArrayList::new));
 
-        // Cascade lưu các dòng đúng một lần. orphanRemoval dọn giỏ trong cùng giao dịch.
+        BigDecimal totalAmount = BigDecimal.ZERO;
+        for (OrderItem orderItem : orderItems) {
+            totalAmount = totalAmount.add(orderItem.getSubtotal());
+        }
+        Order order = Order.builder()
+                .user(customer)
+                .totalAmount(totalAmount)
+                .orderStatus(OrderStatus.INITIALIZED)
+                .paymentStatus(PaymentStatus.PENDING)
+                .orderItems(orderItems)
+                .build();
+        for (OrderItem orderItem : orderItems) {
+            orderItem.setOrder(order);
+        }
         Order savedOrder = orderRepository.saveAndFlush(order);
         cartItems.clear();
         cartRepository.flush();
@@ -157,18 +157,17 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     public Response<List<OrderDTO>> getOrdersOfUser() {
-        User customer = currentUserService.getCurrentUser();
-        List<Order> orders = orderRepository.findByUserOrderByOrderDateDesc(customer);
-        List<OrderDTO> orderDTOs = new ArrayList<>();
-        for (Order order : orders) {
-            OrderDTO orderDTO = modelMapper.map(order, OrderDTO.class);
-            orderDTO.setUser(null);
-            orderDTOs.add(orderDTO);
-        }
+        User currentUser = currentUserService.getCurrentUser();
+        List<Order> orders = orderRepository.findByUserOrderByOrderDateDesc(currentUser);
+        List<OrderDTO> orderDTOs = orders.stream().map(order -> {
+            OrderDTO dto = modelMapper.map(order, OrderDTO.class);
+            dto.setUser(null);
+            return dto;
+        }).toList();
 
         return Response.<List<OrderDTO>>builder()
                 .statusCode(HttpStatus.OK.value())
-                .message("Lấy lịch sử đơn hàng thành công")
+                .message("Lấy tất cả đơn hàng của người dùng thành công")
                 .data(orderDTOs)
                 .build();
     }
@@ -226,7 +225,7 @@ public class OrderServiceImpl implements OrderService {
 
         return Response.<Long>builder()
                 .statusCode(HttpStatus.OK.value())
-                .message("Thống kê khách hàng thành công")
+                .message("Đếm số lượng khách hàng duy nhất thành công")
                 .data(count)
                 .build();
     }

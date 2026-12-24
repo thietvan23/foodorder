@@ -24,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -46,16 +47,16 @@ public class CartServiceImpl implements CartService {
 
         // MenuDTO không chứa đánh giá. Chỉ tính tổng trên các dòng của giỏ hiện tại.
         CartDTO cartDTO = modelMapper.map(cart, CartDTO.class);
-        BigDecimal totalAmount = BigDecimal.ZERO;
-        long totalQuantity = 0;
+        BigDecimal totalPrice = BigDecimal.ZERO;
+        long totalItems = 0;
 
         for (CartItem item : cart.getCartItems()) {
-            totalAmount = totalAmount.add(item.getSubTotal());
-            totalQuantity += item.getQuantity();
+            totalPrice = totalPrice.add(item.getSubTotal());
+            totalItems += item.getQuantity();
         }
 
-        cartDTO.setQuantity(totalQuantity);
-        cartDTO.setTotalAmount(totalAmount);
+        cartDTO.setQuantity(totalItems);
+        cartDTO.setTotalAmount(totalPrice);
 
         return Response.<CartDTO>builder()
                 .statusCode(HttpStatus.OK.value())
@@ -79,29 +80,23 @@ public class CartServiceImpl implements CartService {
         User user = userRepository.findForUpdateById(userId)
                 .filter(User::isActive)
                 .orElseThrow(() -> new AuthenticationCredentialsNotFoundException("Cần đăng nhập lại"));
-        Cart cart = cartRepository.findByUserIdForUpdate(userId).orElse(null);
-
         Menu menu = menuRepository.findById(menuId)
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy món ăn"));
+        Cart cart = cartRepository.findByUserIdForUpdate(userId)
+                .orElseGet(() -> {
+                    Cart newCart = Cart.builder().user(user).cartItems(new ArrayList<>()).build();
+                    return cartRepository.save(newCart);
+                });
 
-        if (cart == null) {
-            Cart newCart = Cart.builder()
-                    .user(user)
-                    .cartItems(new ArrayList<>())
-                    .build();
-            cart = cartRepository.save(newCart);
+        Optional<CartItem> optionalCartItem = findItemByMenu(cart, menuId);
+        if (optionalCartItem.isPresent()) {
+            CartItem cartItem = optionalCartItem.get();
+            updateQuantity(cartItem, quantity);
+        } else {
+            CartItem newCartItem = CartItem.builder().menu(menu).cart(cart).build();
+            cart.getCartItems().add(newCartItem);
+            updateQuantity(newCartItem, quantity);
         }
-
-        CartItem item = findItemByMenu(cart, menuId);
-        if (item == null) {
-            item = CartItem.builder()
-                    .cart(cart)
-                    .menu(menu)
-                    .build();
-            cart.getCartItems().add(item);
-        }
-
-        updateQuantity(item, quantity);
         log.info("Đã thêm món vào giỏ, cartId={}, menuId={}", cart.getId(), menuId);
 
         return Response.<Void>builder()
@@ -113,26 +108,22 @@ public class CartServiceImpl implements CartService {
     @Override
     public Response<Void> incrementItemQuantity(Long menuId) {
         Cart cart = currentCartForUpdate();
-        CartItem item = findItemByMenu(cart, menuId);
-        if (item == null) {
-            throw new NotFoundException("Không tìm thấy món trong giỏ hàng");
-        }
+        CartItem item = findItemByMenu(cart, menuId)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy món trong giỏ hàng"));
 
         updateQuantity(item, 1);
 
         return Response.<Void>builder()
                 .statusCode(HttpStatus.OK.value())
-                .message("Tăng số lượng món thành công")
+                .message("Tăng số lượng món trong giỏ hàng thành công")
                 .build();
     }
 
     @Override
     public Response<Void> decrementItemQuantity(Long menuId) {
         Cart cart = currentCartForUpdate();
-        CartItem item = findItemByMenu(cart, menuId);
-        if (item == null) {
-            throw new NotFoundException("Không tìm thấy món trong giỏ hàng");
-        }
+        CartItem item = findItemByMenu(cart, menuId)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy món trong giỏ hàng"));
 
         // orphanRemoval xóa dòng khỏi database mà không ghi số lượng bằng 0.
         if (item.getQuantity() == 1) {
@@ -143,7 +134,7 @@ public class CartServiceImpl implements CartService {
 
         return Response.<Void>builder()
                 .statusCode(HttpStatus.OK.value())
-                .message("Giảm số lượng món thành công")
+                .message("Giảm số lượng món trong giỏ hàng thành công")
                 .build();
     }
 
@@ -152,18 +143,11 @@ public class CartServiceImpl implements CartService {
         Cart cart = currentCartForUpdate();
 
         // Chỉ tìm trong collection của giỏ đã khóa để không xóa nhầm dòng của người khác.
-        CartItem itemToRemove = null;
-        for (CartItem item : cart.getCartItems()) {
-            if (item.getId().equals(cartItemId)) {
-                itemToRemove = item;
-                break;
-            }
-        }
-        if (itemToRemove == null) {
-            throw new NotFoundException("Không tìm thấy món trong giỏ hàng");
-        }
-
-        cart.getCartItems().remove(itemToRemove);
+        CartItem cartItem = cart.getCartItems().stream()
+                .filter(item -> item.getId().equals(cartItemId))
+                .findFirst()
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy món trong giỏ hàng"));
+        cart.getCartItems().remove(cartItem);
 
         return Response.<Void>builder()
                 .statusCode(HttpStatus.OK.value())
@@ -178,7 +162,7 @@ public class CartServiceImpl implements CartService {
 
         return Response.<Void>builder()
                 .statusCode(HttpStatus.OK.value())
-                .message("Làm trống giỏ hàng thành công")
+                .message("Xóa tất cả món khỏi giỏ hàng thành công")
                 .build();
     }
 
@@ -188,13 +172,10 @@ public class CartServiceImpl implements CartService {
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy giỏ hàng"));
     }
 
-    private CartItem findItemByMenu(Cart cart, Long menuId) {
-        for (CartItem item : cart.getCartItems()) {
-            if (item.getMenu().getId().equals(menuId)) {
-                return item;
-            }
-        }
-        return null;
+    private Optional<CartItem> findItemByMenu(Cart cart, Long menuId) {
+        return cart.getCartItems().stream()
+                .filter(item -> item.getMenu().getId().equals(menuId))
+                .findFirst();
     }
 
     private void updateQuantity(CartItem item, int change) {
