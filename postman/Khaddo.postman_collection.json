@@ -1,0 +1,715 @@
+{
+  "info": {
+    "name": "FoodApp • UC01–UC03 và phân quyền",
+    "description": "Đặt email và password trong môi trường Postman cục bộ. Chạy nhóm 01 để kiểm tra đăng ký, đăng nhập, tài khoản hiện tại và từ chối truy cập. Các nhóm còn lại dùng database thử nghiệm.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8090",
+      "type": "string"
+    },
+    {
+      "key": "email",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "password",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "menuId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "orderId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "cartItemId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "orderItemId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminPassword",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 • UC01–UC03",
+      "item": [
+        {
+          "name": "UC01 • Đăng ký USER",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Nguyen Van A\",\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"phoneNumber\": \"0912345678\",\n  \"address\": \"Hai Phong\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const response = pm.response.json();",
+                  "pm.test(\"Response an toàn\", () => { pm.expect(response.statusCode).to.eql(pm.response.code); pm.expect(pm.response.text()).not.to.match(/\"password\"\\s*:/i); });",
+                  "pm.test(\"Chỉ có USER\", () => pm.expect(response.data.roles).to.eql([\"USER\"]));",
+                  "pm.test(\"Tài khoản đã kích hoạt\", () => pm.expect(response.data.isActive).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "UC02 • Đăng nhập và lưu token",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const response = pm.response.json();",
+                  "pm.test(\"Response an toàn\", () => { pm.expect(response.statusCode).to.eql(pm.response.code); pm.expect(pm.response.text()).not.to.match(/\"password\"\\s*:/i); });",
+                  "if (pm.response.code === 200) pm.collectionVariables.set(\"token\", response.data.token); else pm.collectionVariables.unset(\"token\");",
+                  "pm.test(\"JWT và thời hạn\", () => { pm.expect(response.data.tokenType).to.eql(\"Bearer\"); pm.expect(response.data.token).to.be.a(\"string\").and.not.empty; pm.expect(response.data.expiresIn).to.be.above(0); });",
+                  "pm.test(\"Hồ sơ trong data.user\", () => { pm.expect(response.data.user.isActive).to.eql(true); pm.expect(response.data.user.roles).to.include(\"USER\"); pm.expect(response.data.user.email).to.eql(pm.variables.get(\"email\").trim().toLowerCase()); });",
+                  "pm.collectionVariables.set(\"loggedInId\", response.data.user.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "UC03 • Tài khoản hiện tại",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/users/account",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const response = pm.response.json();",
+                  "pm.test(\"Response an toàn\", () => { pm.expect(response.statusCode).to.eql(pm.response.code); pm.expect(pm.response.text()).not.to.match(/\"password\"\\s*:/i); });",
+                  "pm.test(\"Đúng tài khoản đã đăng nhập\", () => { pm.expect(response.data.id).to.eql(Number(pm.collectionVariables.get(\"loggedInId\"))); pm.expect(response.data.isActive).to.eql(true); pm.expect(response.data.roles).to.include(\"USER\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Thiếu JWT",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/users/account",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+                  "const response = pm.response.json();",
+                  "pm.test(\"Response an toàn\", () => { pm.expect(response.statusCode).to.eql(pm.response.code); pm.expect(pm.response.text()).not.to.match(/\"password\"\\s*:/i); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "USER bị từ chối quyền quản trị",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/orders/all",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+                  "const response = pm.response.json();",
+                  "pm.test(\"Response an toàn\", () => { pm.expect(response.statusCode).to.eql(pm.response.code); pm.expect(pm.response.text()).not.to.match(/\"password\"\\s*:/i); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 • Giỏ hàng và đơn của tôi",
+      "item": [
+        {
+          "name": "Thêm món",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"menuId\": {{menuId}},\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/cart/items",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const response = pm.response.json();",
+                  "pm.test(\"Response an toàn\", () => { pm.expect(response.statusCode).to.eql(pm.response.code); pm.expect(pm.response.text()).not.to.match(/\"password\"\\s*:/i); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tăng số lượng",
+          "request": {
+            "method": "PUT",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/cart/items/increment/{{menuId}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const response = pm.response.json();",
+                  "pm.test(\"Response an toàn\", () => { pm.expect(response.statusCode).to.eql(pm.response.code); pm.expect(pm.response.text()).not.to.match(/\"password\"\\s*:/i); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Xem giỏ, lưu ID dòng đầu",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/cart",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const response = pm.response.json();",
+                  "pm.test(\"Response an toàn\", () => { pm.expect(response.statusCode).to.eql(pm.response.code); pm.expect(pm.response.text()).not.to.match(/\"password\"\\s*:/i); });",
+                  "if (response.data?.cartItems?.length) pm.collectionVariables.set(\"cartItemId\", response.data.cartItems[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đặt đơn từ giỏ",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/orders/checkout",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const response = pm.response.json();",
+                  "pm.test(\"Response an toàn\", () => { pm.expect(response.statusCode).to.eql(pm.response.code); pm.expect(pm.response.text()).not.to.match(/\"password\"\\s*:/i); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Xem đơn của tôi, lưu ID mới nhất",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/orders/my-orders",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const response = pm.response.json();",
+                  "pm.test(\"Response an toàn\", () => { pm.expect(response.statusCode).to.eql(pm.response.code); pm.expect(pm.response.text()).not.to.match(/\"password\"\\s*:/i); });",
+                  "if (response.data?.length) { const order = response.data[0]; pm.collectionVariables.set(\"orderId\", order.id); if (order.orderItems?.length) pm.collectionVariables.set(\"orderItemId\", order.orderItems[0].id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Xem đơn",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/orders/{{orderId}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const response = pm.response.json();",
+                  "pm.test(\"Response an toàn\", () => { pm.expect(response.statusCode).to.eql(pm.response.code); pm.expect(pm.response.text()).not.to.match(/\"password\"\\s*:/i); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Xem dòng đơn",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/orders/order-item/{{orderItemId}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const response = pm.response.json();",
+                  "pm.test(\"Response an toàn\", () => { pm.expect(response.statusCode).to.eql(pm.response.code); pm.expect(pm.response.text()).not.to.match(/\"password\"\\s*:/i); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 • Quản trị",
+      "item": [
+        {
+          "name": "Đăng nhập ADMIN",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const response = pm.response.json();",
+                  "pm.test(\"Response an toàn\", () => { pm.expect(response.statusCode).to.eql(pm.response.code); pm.expect(pm.response.text()).not.to.match(/\"password\"\\s*:/i); });",
+                  "if (response.data?.user?.roles.includes(\"ADMIN\")) pm.collectionVariables.set(\"adminToken\", response.data.token); else pm.collectionVariables.unset(\"adminToken\");",
+                  "pm.test(\"Có quyền ADMIN\", () => pm.expect(response.data.user.roles).to.include(\"ADMIN\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Danh sách đơn",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/orders/all?page=0&size=10",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const response = pm.response.json();",
+                  "pm.test(\"Response an toàn\", () => { pm.expect(response.statusCode).to.eql(pm.response.code); pm.expect(pm.response.text()).not.to.match(/\"password\"\\s*:/i); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đếm khách",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/orders/unique-customers",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const response = pm.response.json();",
+                  "pm.test(\"Response an toàn\", () => { pm.expect(response.statusCode).to.eql(pm.response.code); pm.expect(pm.response.text()).not.to.match(/\"password\"\\s*:/i); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 • Chạy riêng khi cần thay đổi dữ liệu",
+      "item": [
+        {
+          "name": "Cập nhật đơn (ADMIN)",
+          "request": {
+            "method": "PUT",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": {{orderId}},\n  \"orderStatus\": \"CONFIRMED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/orders/update",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const response = pm.response.json();",
+                  "pm.test(\"Response an toàn\", () => { pm.expect(response.statusCode).to.eql(pm.response.code); pm.expect(pm.response.text()).not.to.match(/\"password\"\\s*:/i); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Xóa một dòng trong giỏ",
+          "request": {
+            "method": "DELETE",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/cart/items/{{cartItemId}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const response = pm.response.json();",
+                  "pm.test(\"Response an toàn\", () => { pm.expect(response.statusCode).to.eql(pm.response.code); pm.expect(pm.response.text()).not.to.match(/\"password\"\\s*:/i); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Làm trống giỏ",
+          "request": {
+            "method": "DELETE",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/cart",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const response = pm.response.json();",
+                  "pm.test(\"Response an toàn\", () => { pm.expect(response.statusCode).to.eql(pm.response.code); pm.expect(pm.response.text()).not.to.match(/\"password\"\\s*:/i); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
