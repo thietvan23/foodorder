@@ -2,9 +2,11 @@ package com.haui.FoodApp.payment.controller;
 
 import com.haui.FoodApp.payment.dto.PaymentRequest;
 import com.haui.FoodApp.payment.dto.PaymentResult;
-import com.haui.FoodApp.payment.service.MockPaymentService;
+import com.haui.FoodApp.payment.service.PaymentService;
 import com.haui.FoodApp.response.Response;
-import com.haui.FoodApp.security.CurrentUserService;
+import java.util.List;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Profile;
@@ -19,12 +21,21 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 @RequestMapping("/api/payment")
 public class MockPaymentController {
-    private final MockPaymentService mockPaymentService;
-    private final CurrentUserService currentUserService;
+    private final PaymentService paymentService;
+
+    @GetMapping("/all")
+    public Response<List<PaymentResult>> all() {
+        return paymentService.getAllPayments();
+    }
+
+    @GetMapping("/{paymentId}")
+    public Response<PaymentResult> findById(@PathVariable Long paymentId) {
+        return paymentService.getPaymentById(paymentId);
+    }
 
     @PostMapping("/mock")
     public Response<PaymentResult> simulate(@Valid @RequestBody PaymentRequest paymentRequest){
-        var payment = mockPaymentService.simulate(currentUserService.getCurrentUserId(),
+        var payment = paymentService.simulate(
                 paymentRequest.orderId(),
                 paymentRequest.success()
         );

@@ -365,6 +365,19 @@ class SecurityApiTest {
     }
 
     @Test
+    void paymentReadsRequireOwnershipOrAdmin() throws Exception {
+        mvc.perform(get("/api/payment/87")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/payment/all").header("Authorization", bearer())).andExpect(status().isForbidden());
+        mvc.perform(get("/api/payment/87").header("Authorization", bearer()).param("userId", "99"))
+                .andExpect(status().isNotFound());
+        verify(payments).findByIdAndUser_Id(87L, 42L);
+        role.setRole("ADMIN");
+        mvc.perform(get("/api/payment/all").header("Authorization", bearer())).andExpect(status().isOk());
+        mvc.perform(get("/api/payment/87").header("Authorization", bearer())).andExpect(status().isNotFound());
+        verify(payments).findById(87L);
+    }
+
+    @Test
     void paymentRequiresOwnOrder() throws Exception {
         mvc.perform(post("/api/payment/mock").header("Authorization", bearer()).contentType(APPLICATION_JSON)
                 .content("{\"orderId\":87,\"success\":true,\"userId\":99}")).andExpect(status().isNotFound());

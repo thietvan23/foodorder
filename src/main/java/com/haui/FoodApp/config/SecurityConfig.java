@@ -104,7 +104,7 @@ public class SecurityConfig {
                                 "/api/payment/all", "/api/payments/all").hasAuthority("ADMIN")
                         .requestMatchers(PUT, "/api/orders/update").hasAuthority("ADMIN")
                         .requestMatchers(POST, "/api/orders/checkout").hasAuthority("USER")
-                        .requestMatchers(GET, "/api/orders/my-orders", "/api/orders/{id:[0-9]+}",
+                        .requestMatchers(GET, "/api/orders/my-orders", "/api/payment/{id:[0-9]+}", "/api/orders/{id:[0-9]+}",
                                 "/api/orders/order-item/{id:[0-9]+}").authenticated()
                         .requestMatchers(POST, "/api/payment/mock").authenticated()
                         .anyRequest().denyAll())

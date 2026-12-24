@@ -63,7 +63,9 @@ Các dòng ghi “của mình” luôn giới hạn theo chủ sở hữu, kể 
 | `/api/menu/**`, `/api/categories/**` | GET công khai, thao tác ghi cần ADMIN |
 | `/api/reviews/**` | GET công khai, POST cần xác thực, sửa và xóa cần ADMIN |
 | Các đường dẫn `/api/users/**` còn lại, `/api/admin/**` | ADMIN |
-| GET `/api/payment/all`, `/api/payments/all` | ADMIN |
+| GET `/api/payment/all` | ADMIN |
+| GET `/api/payment/{paymentId}` | Chủ giao dịch hoặc ADMIN |
+| POST `/api/payment/mock` | Chủ đơn hàng |
 | API chưa khai báo | Từ chối mặc định |
 
 Swagger và tài liệu OpenAPI được đọc công khai. Với request công khai, bỏ hẳn Authorization nếu chưa đăng nhập. Header sai hoặc token hết hạn trả 401. Quyền và trạng thái được tải từ PostgreSQL mỗi lần xác thực JWT. Token chỉ chứa email, ID, thời điểm phát hành và hết hạn. Việc khóa tài khoản có hiệu lực ở request tiếp theo.
@@ -256,5 +258,5 @@ Kiểm tra riêng bằng JAR chạy trên loopback và PostgreSQL 17.10 tạm, d
 ## Phần ngoài phạm vi và lưu ý
 
 - Không thay đổi database của người dùng. Khi dùng dữ liệu có sẵn, email nên được lưu theo dạng chữ thường đã chuẩn hóa. Repository dùng `findByEmail` và `existsByEmail` theo yêu cầu, PostgreSQL so sánh chuỗi chính xác. Không chạy chuyển đổi dữ liệu cũ.
-- SQL chỉ chấp nhận VNPAY. Giữ nguyên mã giả lập trong profile riêng và không bật trên schema này. Chưa triển khai VNPay, GET `/api/payment/{paymentId}` hoặc danh sách giao dịch. Đường dẫn chi tiết thanh toán hiện bị từ chối mặc định. Khi có nghiệp vụ đọc giao dịch, cần truy vấn theo cả ID giao dịch và ID chủ sở hữu.
+- Ba API thanh toán chỉ có trong profile `mock-payment`. Cần cho phép giá trị MOCK trong cột payment_gateway. Chưa tích hợp VNPay thật.
 - Chưa triển khai controller danh mục, thực đơn, đánh giá, email hay frontend. Quy tắc truy cập đã khai báo không tự tạo endpoint.
