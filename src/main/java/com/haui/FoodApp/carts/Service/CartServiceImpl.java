@@ -1,24 +1,23 @@
 package com.haui.FoodApp.carts.Service;
-
+import com.haui.FoodApp.security.CurrentUserService;
+import com.haui.FoodApp.exception.BadRequestException;
+import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
+import com.haui.FoodApp.carts.dto.AddCartItemRequest;
 import com.haui.FoodApp.auth_users.entity.User;
 import com.haui.FoodApp.auth_users.repository.UserRepository;
-import com.haui.FoodApp.carts.dto.AddCartItemRequest;
 import com.haui.FoodApp.carts.dto.CartDTO;
 import com.haui.FoodApp.carts.entity.Cart;
 import com.haui.FoodApp.carts.entity.CartItem;
-import com.haui.FoodApp.carts.repository.CartItemRepository;
-import com.haui.FoodApp.carts.repository.CartRepository;
-import com.haui.FoodApp.exception.BadRequestException;
 import com.haui.FoodApp.exception.NotFoundException;
 import com.haui.FoodApp.menu.Repository.MenuRepository;
 import com.haui.FoodApp.menu.entity.Menu;
 import com.haui.FoodApp.response.Response;
-import com.haui.FoodApp.security.CurrentUserService;
+import org.modelmapper.ModelMapper;
+import com.haui.FoodApp.carts.repository.CartItemRepository;
+import com.haui.FoodApp.carts.repository.CartRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.modelmapper.ModelMapper;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,159 +39,137 @@ public class CartServiceImpl implements CartService {
 
     @Override
     @Transactional(readOnly = true)
-    public Response<CartDTO> getCart() {
+    public Response<CartDTO> getCart(){
+        log.info("Đã vào hàm lấy giỏ hàng");
         Long userId = currentUserService.getCurrentUserId();
         Cart cart = cartRepository.findByUser_Id(userId)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy giỏ hàng"));
-
-        // MenuDTO không chứa đánh giá. Chỉ tính tổng trên các dòng của giỏ hiện tại.
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy giỏ hàng cho người dùng với ID: " + userId));
         CartDTO cartDTO = modelMapper.map(cart, CartDTO.class);
+
+        //tính tông giá trị của giỏ hàng
         BigDecimal totalPrice = BigDecimal.ZERO;
-        long totalItems = 0;
-
-        for (CartItem item : cart.getCartItems()) {
-            totalPrice = totalPrice.add(item.getSubTotal());
-            totalItems += item.getQuantity();
+        if(cart.getCartItems() != null){
+            for(CartItem cartItem : cart.getCartItems()){
+                totalPrice = totalPrice.add(cartItem.getSubTotal());
+            }
         }
-
-        cartDTO.setQuantity(totalItems);
         cartDTO.setTotalAmount(totalPrice);
 
-        return Response.<CartDTO>builder()
-                .statusCode(HttpStatus.OK.value())
-                .message("Lấy giỏ hàng thành công")
-                .data(cartDTO)
-                .build();
+        long totalItems = 0;
+        if(cart.getCartItems() != null){
+            for(CartItem item : cart.getCartItems()){
+                totalItems += item.getQuantity();
+            }
+        }
+        cartDTO.setQuantity(totalItems);
+
+        return Response.<CartDTO>builder().statusCode(HttpStatus.OK.value()).message("Lay gio hang thanh cong").data(cartDTO).build();
     }
 
     @Override
-    public Response<Void> addItemToCart(AddCartItemRequest request) {
-        Long userId = currentUserService.getCurrentUserId();
-        Long menuId = request.getMenuId();
-        Integer requestedQuantity = request.getQuantity();
-
-        if (menuId == null || menuId <= 0 || (requestedQuantity != null && requestedQuantity < 0)) {
+    @Transactional
+    public Response<?> addItemToCart(AddCartItemRequest cartDTO) {
+        log.info("Đã vào hàm thêm món vào giỏ");
+        Long menuId = cartDTO.getMenuId();
+        Integer requestedQuantity = cartDTO.getQuantity();
+        if(menuId == null || menuId <= 0 || (requestedQuantity != null && requestedQuantity < 0)){
             throw new BadRequestException("Mã món ăn hoặc số lượng không hợp lệ");
         }
-        int quantity = requestedQuantity == null || requestedQuantity == 0 ? 1 : requestedQuantity;
+        int quantity = requestedQuantity != null && requestedQuantity != 0 ? requestedQuantity : 1;
 
-        // Khi chưa có giỏ, khóa người dùng trước để hai request không cùng tạo giỏ.
+        Long userId = currentUserService.getCurrentUserId();
         User user = userRepository.findForUpdateById(userId)
                 .filter(User::isActive)
                 .orElseThrow(() -> new AuthenticationCredentialsNotFoundException("Cần đăng nhập lại"));
-        Menu menu = menuRepository.findById(menuId)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy món ăn"));
-        Cart cart = cartRepository.findByUserIdForUpdate(userId)
+
+        Menu menu = menuRepository.findById(menuId).orElseThrow(()->new NotFoundException("Khong tim thay menu"));
+        log.info("Menu items found: {}", menu.getName());
+
+        Cart cart = cartRepository.findByUserIdForUpdate(userId) // lay gio hang cua user, neu chua co thi tao moi
                 .orElseGet(() -> {
                     Cart newCart = Cart.builder().user(user).cartItems(new ArrayList<>()).build();
                     return cartRepository.save(newCart);
                 });
-
-        Optional<CartItem> optionalCartItem = findItemByMenu(cart, menuId);
+        //ktra mon da co trong gio hang chua, neu co thi cong don so luong, neu chua co thi tao moi
+        Optional<CartItem> optionalCartItem = cart.getCartItems().stream().filter(item -> item.getMenu().getId().equals(menuId)).findFirst();
         if (optionalCartItem.isPresent()) {
             CartItem cartItem = optionalCartItem.get();
-            updateQuantity(cartItem, quantity);
+            cartItem.setQuantity(addQuantity(cartItem.getQuantity(), quantity));
+            cartItem.setPricePerUnit(cartItem.getMenu().getPrice());
+            cartItem.setSubTotal(cartItem.getMenu().getPrice().multiply(BigDecimal.valueOf(cartItem.getQuantity())));
+            cartItemRepository.save(cartItem);
+            log.info("Da cap nhat so luong mon trong gio hang: {} - So luong: {}", cartItem.getMenu().getName(), cartItem.getQuantity());
         } else {
-            CartItem newCartItem = CartItem.builder().menu(menu).cart(cart).build();
+            CartItem newCartItem = CartItem.builder().menu(menu).quantity(quantity).cart(cart).pricePerUnit(menu.getPrice()).subTotal(menu.getPrice().multiply(BigDecimal.valueOf(quantity))).build();
             cart.getCartItems().add(newCartItem);
-            updateQuantity(newCartItem, quantity);
+            cartItemRepository.save(newCartItem);
+            log.info("Da them mon moi vao gio hang: {} - So luong: {}", newCartItem.getMenu().getName(), newCartItem.getQuantity());
         }
-        log.info("Đã thêm món vào giỏ, cartId={}, menuId={}", cart.getId(), menuId);
-
-        return Response.<Void>builder()
-                .statusCode(HttpStatus.OK.value())
-                .message("Thêm món vào giỏ hàng thành công")
-                .build();
+        return Response.builder().statusCode(HttpStatus.OK.value()).message("Them mon vao gio hang thanh cong").build();
     }
-
     @Override
-    public Response<Void> incrementItemQuantity(Long menuId) {
-        Cart cart = currentCartForUpdate();
-        CartItem item = findItemByMenu(cart, menuId)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy món trong giỏ hàng"));
-
-        updateQuantity(item, 1);
-
-        return Response.<Void>builder()
-                .statusCode(HttpStatus.OK.value())
-                .message("Tăng số lượng món trong giỏ hàng thành công")
-                .build();
-    }
-
-    @Override
-    public Response<Void> decrementItemQuantity(Long menuId) {
-        Cart cart = currentCartForUpdate();
-        CartItem item = findItemByMenu(cart, menuId)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy món trong giỏ hàng"));
-
-        // orphanRemoval xóa dòng khỏi database mà không ghi số lượng bằng 0.
-        if (item.getQuantity() == 1) {
-            cart.getCartItems().remove(item);
-        } else {
-            updateQuantity(item, -1);
-        }
-
-        return Response.<Void>builder()
-                .statusCode(HttpStatus.OK.value())
-                .message("Giảm số lượng món trong giỏ hàng thành công")
-                .build();
-    }
-
-    @Override
-    public Response<Void> removeItem(Long cartItemId) {
-        Cart cart = currentCartForUpdate();
-
-        // Chỉ tìm trong collection của giỏ đã khóa để không xóa nhầm dòng của người khác.
-        CartItem cartItem = cart.getCartItems().stream()
-                .filter(item -> item.getId().equals(cartItemId))
-                .findFirst()
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy món trong giỏ hàng"));
-        cart.getCartItems().remove(cartItem);
-
-        return Response.<Void>builder()
-                .statusCode(HttpStatus.OK.value())
-                .message("Xóa món khỏi giỏ hàng thành công")
-                .build();
-    }
-
-    @Override
-    public Response<Void> clearCart() {
-        Cart cart = currentCartForUpdate();
-        cart.getCartItems().clear();
-
-        return Response.<Void>builder()
-                .statusCode(HttpStatus.OK.value())
-                .message("Xóa tất cả món khỏi giỏ hàng thành công")
-                .build();
-    }
-
-    private Cart currentCartForUpdate() {
+    public Response<?> incrementItemQuantity(Long menuId) {
+        log.info("Đã vào hàm tăng số lượng món trong giỏ hàng");
         Long userId = currentUserService.getCurrentUserId();
-        return cartRepository.findByUserIdForUpdate(userId)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy giỏ hàng"));
+
+        Cart cart = cartRepository.findByUserIdForUpdate(userId)
+                .orElseThrow(() -> new NotFoundException("không tìm thấy giỏ hàng cho người dùng với ID: " + userId));
+        CartItem cartItem = cart.getCartItems().stream().filter(item -> item.getMenu().getId().equals(menuId)).findFirst().orElseThrow(()-> new NotFoundException("không tìm thấy món trong giỏ hàng với menuId: " + menuId));
+        cartItem.setQuantity(addQuantity(cartItem.getQuantity(), 1));
+        cartItem.setPricePerUnit(cartItem.getMenu().getPrice());
+        cartItem.setSubTotal(cartItem.getMenu().getPrice().multiply(BigDecimal.valueOf(cartItem.getQuantity())));
+        cartItemRepository.save(cartItem);
+        log.info("Đã tăng số lượng món trong giỏ hàng: {} - Số lượng: {}", cartItem.getMenu().getName(), cartItem.getQuantity());
+        return Response.builder().statusCode(HttpStatus.OK.value()).message("Tăng số lượng món trong giỏ hàng thành công").build();
+    }
+    @Override
+    public Response<?> decrementItemQuantity(Long menuId) {
+        log.info("Đã vào hàm giảm số lượng món trong giỏ hàng");
+        Long userId = currentUserService.getCurrentUserId();
+
+        Cart cart = cartRepository.findByUserIdForUpdate(userId)
+                .orElseThrow(() -> new NotFoundException("không tìm thấy giỏ hàng cho người dùng với ID: " + userId));
+        CartItem cartItem = cart.getCartItems().stream().filter(item -> item.getMenu().getId().equals(menuId)).findFirst().orElseThrow(()-> new NotFoundException("không tìm thấy món trong giỏ hàng với menuId: " + menuId));
+        if(cartItem.getQuantity() > 1){
+            cartItem.setQuantity(cartItem.getQuantity() - 1);
+            cartItem.setPricePerUnit(cartItem.getMenu().getPrice());
+            cartItem.setSubTotal(cartItem.getMenu().getPrice().multiply(BigDecimal.valueOf(cartItem.getQuantity())));
+            cartItemRepository.save(cartItem);
+            log.info("Đã giam số lượng món trong giỏ hàng: {} - Số lượng: {}", cartItem.getMenu().getName(), cartItem.getQuantity());
+        }else{
+            cart.getCartItems().remove(cartItem);
+            log.info("Đã xóa món khỏi giỏ hàng: {}", cartItem.getMenu().getName());
+        }
+        return Response.builder().statusCode(HttpStatus.OK.value()).message("Giảm số lượng món trong giỏ hàng thành công").build();
+    }
+    @Override
+    public Response<?> removeItem(Long cartItemId) {
+        log.info("Đã vào hàm xóa món khỏi cửa hàng");
+        Long userId = currentUserService.getCurrentUserId();
+
+        Cart cart = cartRepository.findByUserIdForUpdate(userId).orElseThrow(() -> new NotFoundException("không tìm thấy giỏ hàng cho người dùng với ID: " + userId));
+        CartItem cartItem = cart.getCartItems().stream().filter(item -> cartItemId.equals(item.getId())).findFirst().orElseThrow(()-> new NotFoundException("không tìm thấy món trong giỏ hàng với cartItemId: " + cartItemId));
+        cart.getCartItems().remove(cartItem);
+        log.info("Đã xóa món khỏi giỏ hàng: {}", cartItem.getMenu().getName());
+        return Response.builder().statusCode(HttpStatus.OK.value()).message("Xóa món khỏi giỏ hàng thành công").build();
+
+    }
+    @Override
+    public Response<?> clearCart(){
+        log.info("Đã vào hàm xóa tất cả món khỏi giỏ hàng");
+        Long userId = currentUserService.getCurrentUserId();
+        Cart cart = cartRepository.findByUserIdForUpdate(userId).orElseThrow(() -> new NotFoundException("không tìm thấy giỏ hàng cho người dùng với ID: " + userId));
+        cart.getCartItems().clear();
+        cartRepository.flush();
+        log.info("Đã xóa tất cả món khỏi giỏ hàng của người dùng với ID: {}", userId);
+        return Response.builder().statusCode(HttpStatus.OK.value()).message("Xóa tất cả món khỏi giỏ hàng thành công").build();
     }
 
-    private Optional<CartItem> findItemByMenu(Cart cart, Long menuId) {
-        return cart.getCartItems().stream()
-                .filter(item -> item.getMenu().getId().equals(menuId))
-                .findFirst();
-    }
-
-    private void updateQuantity(CartItem item, int change) {
-        int quantity;
+    private int addQuantity(int current, int amount){
         try {
-            quantity = Math.addExact(item.getQuantity(), change);
+            return Math.addExact(current, amount);
         } catch (ArithmeticException exception) {
             throw new BadRequestException("Số lượng món vượt giới hạn cho phép");
         }
-
-        // Mọi thay đổi số lượng đều áp dụng giá hiện tại cho toàn bộ dòng.
-        BigDecimal pricePerUnit = item.getMenu().getPrice();
-        BigDecimal subtotal = pricePerUnit.multiply(BigDecimal.valueOf(quantity));
-
-        item.setQuantity(quantity);
-        item.setPricePerUnit(pricePerUnit);
-        item.setSubTotal(subtotal);
-        cartItemRepository.save(item);
     }
 }

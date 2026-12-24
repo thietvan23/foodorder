@@ -35,10 +35,12 @@ Các đường dẫn Java dưới đây tính từ `src/main/java/com/haui/FoodA
 
 ## Đối chiếu với bản Van gốc
 
+[Xem lịch sử từng commit và những thay đổi cần giữ để tích hợp JWT](docs/VAN.md).
+
 Dùng `git diff 2a13e8e HEAD -- src/main/java/com/haui/FoodApp` để xem phần thay đổi so với bản trước khi có JWT.
 
 - Cart giữ cách tạo giỏ khi chưa có và cộng dồn theo mã món. Khi xóa, chỉ tìm dòng trong giỏ của tài khoản đăng nhập. Thêm món vẫn nhận menuId và quantity, nay qua AddCartItemRequest.
-- Order chuyển từng món trong giỏ thành OrderItem, tính lại thành tiền từ đơn giá đã lưu và số lượng rồi cộng thành tổng đơn. Hibernate lưu các dòng cùng đơn bằng cascade để tránh lưu hai lần.
+- Order chuyển từng món trong giỏ thành OrderItem, tính lại thành tiền từ đơn giá đã lưu và số lượng rồi cộng thành tổng đơn. Theo luồng gốc của Van, service lưu đơn bằng save(), gắn đơn cho từng dòng, gọi saveAll() một lần rồi gọi cartService.clearCart() trong cùng giao dịch.
 - Payment giữ các đường dẫn của Van và dùng tài khoản đăng nhập thay cho ID cố định. Khi gửi lại cùng kết quả cho cùng đơn, API trả về đúng transactionId đã tạo.
 
 ## Thử luồng mua hàng

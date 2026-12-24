@@ -1,5 +1,8 @@
 package com.haui.FoodApp.order;
 
+import com.haui.FoodApp.carts.Service.CartServiceImpl;
+import com.haui.FoodApp.carts.repository.CartItemRepository;
+import com.haui.FoodApp.menu.Repository.MenuRepository;
 import com.haui.FoodApp.auth_users.entity.User;
 import com.haui.FoodApp.auth_users.repository.UserRepository;
 import com.haui.FoodApp.carts.entity.Cart;
@@ -71,7 +74,9 @@ class OrderServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new OrderServiceImpl(orders, items, modelMapper, carts, users, current);
+        CartServiceImpl cartService = new CartServiceImpl(carts, mock(CartItemRepository.class),
+                modelMapper, current, users, mock(MenuRepository.class));
+        service = new OrderServiceImpl(orders, items, users, modelMapper, carts, cartService, current);
         when(current.getCurrentUserId()).thenReturn(42L);
         when(current.getCurrentUser()).thenReturn(customer);
         when(users.findForUpdateById(42L)).thenReturn(Optional.of(customer));
@@ -92,14 +97,20 @@ class OrderServiceTest {
     void checkoutRecomputesBothLinesFromStoredUnitPricesAndReturnsPersistedOrder() {
         addLine(menu, 2, new BigDecimal("12.345"));
         addLine(Menu.builder().id(8L).build(), 3, new BigDecimal("0.10"));
-        when(orders.saveAndFlush(any(Order.class))).thenAnswer(call -> {
+        when(orders.save(any(Order.class))).thenAnswer(call -> {
             Order saved = call.getArgument(0);
             saved.setId(51L);
             saved.setOrderDate(LocalDateTime.now());
-            for (OrderItem item : saved.getOrderItems()) {
-                assertThat(item.getOrder()).isSameAs(saved);
-            }
+            assertThat(saved.getOrderItems()).isNullOrEmpty();
             return saved;
+        });
+        when(items.saveAll(any())).thenAnswer(call -> {
+            List<OrderItem> lines = call.getArgument(0);
+            assertThat(lines).hasSize(2);
+            for (OrderItem item : lines) {
+                assertThat(item.getOrder().getId()).isEqualTo(51L);
+            }
+            return lines;
         });
 
         OrderDTO result = service.placeOrderFromCart().getData();
@@ -113,13 +124,23 @@ class OrderServiceTest {
         assertThat(result.getOrderItems().getFirst().getSubtotal()).isEqualByComparingTo("24.690");
         assertThat(cart.getCartItems()).isEmpty();
         verify(carts).flush();
-        verifyNoInteractions(items);
+        verify(items).saveAll(any());
+    }
+
+    @Test
+    void failedItemWriteDoesNotClearCart() {
+        addLine(menu, 1, BigDecimal.ONE);
+        when(orders.save(any(Order.class))).thenAnswer(call -> call.getArgument(0));
+        when(items.saveAll(any())).thenThrow(new IllegalStateException("Ghi chi tiết thất bại"));
+        assertThatThrownBy(service::placeOrderFromCart).isInstanceOf(IllegalStateException.class);
+        assertThat(cart.getCartItems()).hasSize(1);
+        verify(carts, never()).flush();
     }
 
     @Test
     void failedOrderWriteDoesNotClearCart() {
         addLine(menu, 1, BigDecimal.ONE);
-        when(orders.saveAndFlush(any(Order.class))).thenThrow(new IllegalStateException("Ghi đơn thất bại"));
+        when(orders.save(any(Order.class))).thenThrow(new IllegalStateException("Ghi đơn thất bại"));
         assertThatThrownBy(service::placeOrderFromCart).isInstanceOf(IllegalStateException.class);
         assertThat(cart.getCartItems()).hasSize(1);
         verify(carts, never()).flush();
