@@ -34,7 +34,7 @@ public class MockPaymentController {
                         paymentRequest.orderId(),
                         payment.getTransactionId(),
                         payment.getAmount(),
-                        payment.getPaymentStatus()))
+                        payment.getPaymentStatus(), payment.getId()))
                 .build();
     }
     @GetMapping("/all")

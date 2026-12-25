@@ -59,6 +59,7 @@ public class MenuServiceImpl implements MenuService {
         Category category = categoryRepository.findById(request.getCategoryId())
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy danh mục"));
         Menu menu = Menu.builder().name(request.getName().strip())
+                .imageUrl(request.getImageUrl())
                 .description(request.getDescription()).price(request.getPrice()).category(category).build();
         menu = menuRepository.save(menu);
         return Response.<MenuDTO>builder().statusCode(HttpStatus.OK.value())
@@ -73,6 +74,9 @@ public class MenuServiceImpl implements MenuService {
         Category category = categoryRepository.findById(request.getCategoryId())
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy danh mục"));
         menu.setName(request.getName().strip());
+        if (request.getImageUrl() != null) {
+            menu.setImageUrl(request.getImageUrl().strip());
+        }
         menu.setDescription(request.getDescription());
         menu.setPrice(request.getPrice());
         menu.setCategory(category);

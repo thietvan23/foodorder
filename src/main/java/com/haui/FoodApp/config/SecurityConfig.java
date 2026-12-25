@@ -89,10 +89,12 @@ public class SecurityConfig {
                 .exceptionHandling(errors -> errors.authenticationEntryPoint(entryPoint).accessDeniedHandler(deniedHandler))
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        .requestMatchers(GET, "/", "/index.html", "/shop/**").permitAll()
                         .requestMatchers(POST, "/api/auth/register", "/api/auth/login").permitAll()
                         .requestMatchers(GET, "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs",
                                 "/v3/api-docs/**", "/v3/api-docs.yaml").permitAll()
                         .requestMatchers(GET, "/api/menu/**", "/api/categories/**", "/api/reviews/**").permitAll()
+                        .requestMatchers(POST, "/api/menu/recommendations").authenticated()
                         .requestMatchers(POST, "/api/reviews/**").authenticated()
                         .requestMatchers(GET, "/api/users/account").authenticated()
                         .requestMatchers(PUT, "/api/users/update").authenticated()

@@ -86,7 +86,7 @@ public class MockPaymentService implements  PaymentService {
                     payment.getOrder().getId(),
                     payment.getTransactionId(),
                     payment.getAmount(),
-                    payment.getPaymentStatus())
+                    payment.getPaymentStatus(), payment.getId())
             );
         }
         return Response.<List<PaymentResult>>builder().statusCode(HttpStatus.OK.value()).message("Lấy tất cả giao dịch thành công").data(paymentResultList).build();
@@ -102,7 +102,7 @@ public class MockPaymentService implements  PaymentService {
                 payment.getOrder().getId(),
                 payment.getTransactionId(),
                 payment.getAmount(),
-                payment.getPaymentStatus()
+                payment.getPaymentStatus(), payment.getId()
         );
         return Response.<PaymentResult>builder().statusCode(HttpStatus.OK.value()).message("Lấy giao dịch thành công").data(paymentResult).build();
     }
