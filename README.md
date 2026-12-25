@@ -4,7 +4,7 @@ Backend Spring Boot chạy trên Java 21 và PostgreSQL. Bản tích hợp giữ
 
 ## Chạy trên máy phát triển
 
-1. Nếu đã có fooddb, giữ nguyên dữ liệu. Với database trống, chạy [khaddo_fooddb.sql](khaddo_fooddb.sql) một lần để tạo bảng, vai trò USER và ADMIN cùng ba món mẫu.
+1. Nếu đã có fooddb, giữ nguyên dữ liệu. Với database trống, chạy [fooddb.sql](fooddb.sql) một lần để tạo bảng, vai trò USER và ADMIN cùng ba món mẫu.
 2. Khi chuyển từ bộ cấp ID cũ sang IDENTITY, dừng các tiến trình ghi rồi chạy [sync-fooddb-ids.sql](sync-fooddb-ids.sql) trên database đã có đủ bảng và bộ đếm IDENTITY. Script chỉ tăng bộ đếm bị lệch, chạy lại được. Ứng dụng dùng `ddl-auto=validate`.
 3. Trong PowerShell 7, chạy các lệnh dưới đây. Cấu hình mặc định dùng PostgreSQL tại localhost cổng 5432, tài khoản postgres, database fooddb. Có thể đặt DB_URL và DB_USERNAME để thay đổi.
 
