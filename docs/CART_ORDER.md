@@ -4,7 +4,7 @@
 
 Đã hoàn thiện các API giỏ hàng và đơn hàng theo schema PostgreSQL hiện có. Interface và lớp Impl giữ nguyên cấu trúc FoodApp.
 
-Giỏ hàng dùng giá món hiện tại cho mọi thay đổi số lượng, tính subtotal và tổng bằng BigDecimal, dùng khóa ghi trên User khi tạo giỏ lần đầu và khóa Cart cho các thao tác tiếp theo. Checkout lấy khóa User trước khóa Cart như thao tác thêm món, sao chép giá vào OrderItem, lưu Order cùng các dòng bằng cascade và làm trống giỏ trong một giao dịch. Request không được điều khiển giá, tổng tiền, user hay paymentStatus.
+Giỏ hàng dùng giá món hiện tại cho mọi thay đổi số lượng, tính subtotal và tổng bằng BigDecimal, dùng khóa ghi trên User khi tạo giỏ lần đầu và khóa Cart cho các thao tác tiếp theo. Checkout lấy khóa User trước khóa Cart như thao tác thêm món, sao chép giá vào OrderItem, lưu Order trước, gắn đơn cho từng dòng rồi gọi orderItemRepository.saveAll() và cartService.clearCart() trong một giao dịch. Request không được điều khiển giá, tổng tiền, user hay paymentStatus.
 
 Lịch sử chỉ trả đơn của người đăng nhập. Chủ đơn và ADMIN xem chi tiết. ADMIN có API phân trang từ database, lọc theo trạng thái, thống kê DISTINCT user và cập nhật trạng thái trong khóa ghi. Trạng thái được phép đi từ INITIALIZED sang CONFIRMED hoặc CANCELLED, từ CONFIRMED sang ON_THE_WAY hoặc CANCELLED, từ ON_THE_WAY sang DELIVERED. Trạng thái cuối không cho đổi. Trạng thái trùng hiện tại được chấp nhận mà không ghi lại.
 

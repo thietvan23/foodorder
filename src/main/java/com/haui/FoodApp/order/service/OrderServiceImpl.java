@@ -1,25 +1,29 @@
 package com.haui.FoodApp.order.service;
 
+
+import com.haui.FoodApp.security.CurrentUserService;
+import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
+import com.haui.FoodApp.exception.BadRequestException;
+import com.haui.FoodApp.order.dto.UpdateOrderStatusRequest;
+import org.springframework.security.access.prepost.PreAuthorize;
+import com.haui.FoodApp.exception.ConflictException;
+import com.haui.FoodApp.role.entity.Role;
 import com.haui.FoodApp.auth_users.entity.User;
 import com.haui.FoodApp.auth_users.repository.UserRepository;
+import com.haui.FoodApp.carts.Service.CartService;
 import com.haui.FoodApp.carts.entity.Cart;
 import com.haui.FoodApp.carts.entity.CartItem;
 import com.haui.FoodApp.carts.repository.CartRepository;
 import com.haui.FoodApp.enums.OrderStatus;
 import com.haui.FoodApp.enums.PaymentStatus;
-import com.haui.FoodApp.exception.BadRequestException;
-import com.haui.FoodApp.exception.ConflictException;
 import com.haui.FoodApp.exception.NotFoundException;
 import com.haui.FoodApp.order.dto.OrderDTO;
 import com.haui.FoodApp.order.dto.OrderItemDTO;
-import com.haui.FoodApp.order.dto.UpdateOrderStatusRequest;
 import com.haui.FoodApp.order.entity.Order;
 import com.haui.FoodApp.order.entity.OrderItem;
 import com.haui.FoodApp.order.repository.OrderRepository;
 import com.haui.FoodApp.order.repository.OrderItemRepository;
 import com.haui.FoodApp.response.Response;
-import com.haui.FoodApp.role.entity.Role;
-import com.haui.FoodApp.security.CurrentUserService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
@@ -28,15 +32,11 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 
 @Service
 @Transactional(readOnly = true)
@@ -45,191 +45,143 @@ import java.util.Optional;
 public class OrderServiceImpl implements OrderService {
     private final OrderRepository orderRepository;
     private final OrderItemRepository orderItemRepository;
+    private final UserRepository userRepository;
     private final ModelMapper modelMapper;
     private final CartRepository cartRepository;
-    private final UserRepository userRepository;
+    private final CartService cartService;
     private final CurrentUserService currentUserService;
 
     @Override
     @Transactional
     @PreAuthorize("hasAuthority('USER')")
     public Response<OrderDTO> placeOrderFromCart() {
-        // Cùng thứ tự khóa với thêm món để không đặt hai lần từ một giỏ.
+        log.info("Đã vào hàm đặt hàng");
         Long userId = currentUserService.getCurrentUserId();
-        User customer = userRepository.findForUpdateById(userId)
-                .filter(User::isActive)
+        User customer = userRepository.findForUpdateById(userId).filter(User::isActive)
                 .orElseThrow(() -> new AuthenticationCredentialsNotFoundException("Cần đăng nhập lại"));
-        if (customer.getAddress() == null || customer.getAddress().isBlank()) {
-            throw new NotFoundException("Không tìm thấy địa chỉ giao hàng");
+        String deliveryAddress = customer.getAddress();
+        if(deliveryAddress == null || deliveryAddress.isBlank()){
+            throw new NotFoundException("Khong tìm thấy địa chỉ giao hàng cho người dùng với ID: " + userId);
         }
-
         Cart cart = cartRepository.findByUserIdForUpdate(userId)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy giỏ hàng"));
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy giỏ hàng cho người dùng với ID: " + userId));
+
         List<CartItem> cartItems = cart.getCartItems();
-        if (cartItems.isEmpty()) {
-            throw new BadRequestException("Giỏ hàng trống");
+        if(cartItems.isEmpty()){
+            throw new BadRequestException("Giỏ hàng trống cho người dùng với ID: " + userId);
         }
-
-        // PostgreSQL cấp thời điểm đặt hàng qua @CreationTimestamp trên Order.
-        Order order = Order.builder()
-                .user(customer)
-                .orderStatus(OrderStatus.INITIALIZED)
-                .paymentStatus(PaymentStatus.PENDING)
-                .orderItems(new ArrayList<>())
-                .build();
-
-        // Chốt giá trong giỏ và tính lại từng dòng trước khi cộng vào tổng đơn.
-        BigDecimal totalAmount = BigDecimal.ZERO;
-        for (CartItem cartItem : cartItems) {
+        List<OrderItem> orderItems = cartItems.stream().map(cartItem -> {
+            BigDecimal price = cartItem.getPricePerUnit();
             int quantity = cartItem.getQuantity();
-            BigDecimal pricePerUnit = cartItem.getPricePerUnit();
-            if (quantity <= 0 || pricePerUnit == null || pricePerUnit.signum() < 0) {
+            if(quantity <= 0 || price == null || price.signum() < 0){
                 throw new BadRequestException("Số lượng hoặc đơn giá trong giỏ hàng không hợp lệ");
             }
-
-            BigDecimal subtotal = pricePerUnit.multiply(BigDecimal.valueOf(quantity));
-            OrderItem orderItem = OrderItem.builder()
-                    .order(order)
-                    .menu(cartItem.getMenu())
-                    .quantity(quantity)
-                    .pricePerUnit(pricePerUnit)
-                    .subtotal(subtotal)
-                    .build();
-            order.getOrderItems().add(orderItem);
-            totalAmount = totalAmount.add(subtotal);
+            return OrderItem.builder().menu(cartItem.getMenu()).pricePerUnit(price).quantity(quantity)
+                    .subtotal(price.multiply(BigDecimal.valueOf(quantity))).build();
+        }).toList();
+        BigDecimal totalAmount = BigDecimal.ZERO;
+        for(OrderItem orderItem : orderItems){
+            BigDecimal subTotal = orderItem.getSubtotal();
+            totalAmount = totalAmount.add(subTotal);
         }
-        order.setTotalAmount(totalAmount);
-
-        // Cascade lưu các dòng đúng một lần. orphanRemoval dọn giỏ trong cùng giao dịch.
-        Order savedOrder = orderRepository.saveAndFlush(order);
-        cartItems.clear();
-        cartRepository.flush();
+        Order order = Order.builder()
+                .user(customer)
+                .totalAmount(totalAmount)
+                .orderStatus(OrderStatus.INITIALIZED)
+                .paymentStatus(PaymentStatus.PENDING).build();
+        Order savedOrder = orderRepository.save(order);
+        for(OrderItem orderItem: orderItems){
+            orderItem.setOrder(savedOrder);
+        }
+        savedOrder.setOrderItems(orderItemRepository.saveAll(orderItems));
 
         OrderDTO orderDTO = modelMapper.map(savedOrder, OrderDTO.class);
+
         orderDTO.setUser(null);
-        log.info("Đã tạo đơn hàng, orderId={}, cartId={}", savedOrder.getId(), cart.getId());
-
-        return Response.<OrderDTO>builder()
-                .statusCode(HttpStatus.OK.value())
-                .message("Đặt hàng thành công, vui lòng thanh toán")
-                .data(orderDTO)
-                .build();
+        cartService.clearCart();
+        log.info("Đặt hàng thành công cho người dùng với ID: " + userId);
+        return Response.<OrderDTO>builder().statusCode(HttpStatus.OK.value()).message("Đặt hàng thành công, vui lòng thanh toán").data(orderDTO).build();
     }
-
     @Override
-    public Response<OrderDTO> getOrderById(Long id) {
-        User user = currentUserService.getCurrentUser();
-        Optional<Order> result = isAdmin(user)
-                ? orderRepository.findById(id)
-                : orderRepository.findByIdAndUser_Id(id, user.getId());
-        Order order = result.orElseThrow(() -> new NotFoundException("Không tìm thấy đơn hàng"));
-
-        return Response.<OrderDTO>builder()
-                .statusCode(HttpStatus.OK.value())
-                .message("Lấy đơn hàng thành công")
-                .data(modelMapper.map(order, OrderDTO.class))
-                .build();
+    public Response<OrderDTO> getOrderById(Long id){
+        log.info("Đã vào hàm lấy đơn hàng theo ID");
+        User currentUser = currentUserService.getCurrentUser();
+        Order order = (isAdmin(currentUser) ? orderRepository.findById(id)
+                : orderRepository.findByIdAndUser_Id(id, currentUser.getId()))
+                .orElseThrow(()->new NotFoundException("Không tìm thấy đơn hàng"));
+        OrderDTO orderDTO = modelMapper.map(order, OrderDTO.class);
+        return Response.<OrderDTO>builder().statusCode(HttpStatus.OK.value()).message("Lấy đơn hàng thành công").data(orderDTO).build();
     }
-
     @Override
     @PreAuthorize("hasAuthority('ADMIN')")
-    public Response<Page<OrderDTO>> getAllOrders(OrderStatus orderStatus, int page, int size) {
-        if (page < 0 || size < 1 || size > 100) {
+    public Response<Page<OrderDTO>> getAllOrders(OrderStatus orderStatus, int page, int size){
+        log.info("Đã vaò hàm lấy tất cả đơn hàng");
+        if(page < 0 || size < 1 || size > 100){
             throw new BadRequestException("Số trang phải từ 0 và kích thước trang phải từ 1 đến 100");
         }
-
-        // Lọc và phân trang tại database trước khi chuyển sang DTO.
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
         Page<Order> orderPage;
 
-        if (orderStatus != null) {
+        if(orderStatus != null){
             orderPage = orderRepository.findByOrderStatus(orderStatus, pageable);
-        } else {
+        }else {
             orderPage = orderRepository.findAll(pageable);
         }
-        Page<OrderDTO> orderDTOPage = orderPage.map(order -> modelMapper.map(order, OrderDTO.class));
-        return Response.<Page<OrderDTO>>builder()
-                .statusCode(HttpStatus.OK.value())
-                .message("Lấy tất cả đơn hàng thành công")
-                .data(orderDTOPage)
-                .build();
+        Page<OrderDTO> orderDTOPage = orderPage.map(order -> {
+            OrderDTO dto = modelMapper.map(order, OrderDTO.class);
+            return dto;
+        });
+        return Response.<Page<OrderDTO>>builder().statusCode(HttpStatus.OK.value()).message("Lấy tất cả đơn hàng thành công").data(orderDTOPage).build();
     }
 
     @Override
     public Response<List<OrderDTO>> getOrdersOfUser() {
-        User customer = currentUserService.getCurrentUser();
-        List<Order> orders = orderRepository.findByUserOrderByOrderDateDesc(customer);
-        List<OrderDTO> orderDTOs = new ArrayList<>();
-        for (Order order : orders) {
-            OrderDTO orderDTO = modelMapper.map(order, OrderDTO.class);
-            orderDTO.setUser(null);
-            orderDTOs.add(orderDTO);
-        }
-
-        return Response.<List<OrderDTO>>builder()
-                .statusCode(HttpStatus.OK.value())
-                .message("Lấy lịch sử đơn hàng thành công")
-                .data(orderDTOs)
-                .build();
+        log.info("Đã vào hàm lấy tất cả đơn hàng của người dùng");
+        User currentUser = currentUserService.getCurrentUser();
+        List<Order> orders = orderRepository.findByUserOrderByOrderDateDesc(currentUser);
+        List<OrderDTO> orderDTOs = orders.stream().map(order -> {
+            OrderDTO dto = modelMapper.map(order, OrderDTO.class);
+            dto.setUser(null);
+            return dto;
+        }).toList();
+        return Response.<List<OrderDTO>>builder().statusCode(HttpStatus.OK.value()).message("Lấy tất cả đơn hàng của người dùng thành công").data(orderDTOs).build();
     }
-
     @Override
-    public Response<OrderItemDTO> getOrderItemById(Long orderItemId) {
-        // Quyền của dòng món phụ thuộc vào chủ đơn hàng cha.
-        User user = currentUserService.getCurrentUser();
-        Optional<OrderItem> result = isAdmin(user)
-                ? orderItemRepository.findById(orderItemId)
-                : orderItemRepository.findByIdAndOrder_User_Id(orderItemId, user.getId());
-        OrderItem orderItem = result.orElseThrow(() -> new NotFoundException("Không tìm thấy chi tiết đơn hàng"));
-
-        return Response.<OrderItemDTO>builder()
-                .statusCode(HttpStatus.OK.value())
-                .message("Lấy chi tiết đơn hàng thành công")
-                .data(modelMapper.map(orderItem, OrderItemDTO.class))
-                .build();
+    public Response<OrderItemDTO> getOrderItemById(Long orderItemId){
+        log.info("Đã vào hàm lấy chi tiết đơn hàng theo ID");
+        User currentUser = currentUserService.getCurrentUser();
+        OrderItem orderItem = (isAdmin(currentUser) ? orderItemRepository.findById(orderItemId)
+                : orderItemRepository.findByIdAndOrder_User_Id(orderItemId, currentUser.getId()))
+                .orElseThrow(()->new NotFoundException("Không tìm thấy chi tiết đơn hàng"));
+        OrderItemDTO orderItemDTO = modelMapper.map(orderItem, OrderItemDTO.class);
+        return Response.<OrderItemDTO>builder().statusCode(HttpStatus.OK.value()).message("Lấy chi tiết đơn hàng thành công").data(orderItemDTO).build();
     }
-
     @Override
     @PreAuthorize("hasAuthority('ADMIN')")
     @Transactional
-    public Response<OrderDTO> updateOrderStatus(UpdateOrderStatusRequest request) {
-        Long id = request.getId();
-        OrderStatus next = request.getOrderStatus();
-        if (id == null || id <= 0 || next == null) {
+    public Response<OrderDTO> updateOrderStatus(UpdateOrderStatusRequest orderDTO){
+        log.info("Đã vào hàm cập nhật trạng thái đơn hàng");
+        if(orderDTO.getId() == null || orderDTO.getId() <= 0 || orderDTO.getOrderStatus() == null){
             throw new BadRequestException("Mã hoặc trạng thái đơn hàng không hợp lệ");
         }
-
-        // Kiểm tra trạng thái sau khi khóa để hai quản trị viên không ghi đè nhau.
-        Order order = orderRepository.findByIdForUpdate(id)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy đơn hàng"));
-        OrderStatus current = order.getOrderStatus();
-        if (current != next) {
-            if (!canTransition(current, next)) {
-                throw new ConflictException("Không thể chuyển trạng thái đơn hàng từ " + current + " sang " + next);
+        Order order = orderRepository.findByIdForUpdate(orderDTO.getId()).orElseThrow(()->new NotFoundException("Không tìm thấy đơn hàng"));
+        if(order.getOrderStatus() != orderDTO.getOrderStatus()){
+            if(!canTransition(order.getOrderStatus(), orderDTO.getOrderStatus())){
+                throw new ConflictException("Không thể chuyển trạng thái đơn hàng từ " + order.getOrderStatus() + " sang " + orderDTO.getOrderStatus());
             }
-            order.setOrderStatus(next);
-            order = orderRepository.save(order);
-            log.info("Đổi trạng thái đơn hàng, orderId={}, từ {} sang {}", id, current, next);
+            order.setOrderStatus(orderDTO.getOrderStatus());
+            orderRepository.save(order);
         }
-
-        return Response.<OrderDTO>builder()
-                .statusCode(HttpStatus.OK.value())
-                .message("Cập nhật trạng thái đơn hàng thành công")
-                .data(modelMapper.map(order, OrderDTO.class))
-                .build();
+        return Response.<OrderDTO>builder().statusCode(HttpStatus.OK.value()).message("Cập nhật trạng thái đơn hàng thành công").data(modelMapper.map(order, OrderDTO.class)).build();
     }
-
     @Override
     @PreAuthorize("hasAuthority('ADMIN')")
     public Response<Long> countUniqueCustomers() {
+        log.info("Đã vào hàm đếm số lượng khách hàng duy nhất đã đặt hàng");
         long count = orderRepository.countDistinctUsers();
-
-        return Response.<Long>builder()
-                .statusCode(HttpStatus.OK.value())
-                .message("Thống kê khách hàng thành công")
-                .data(count)
-                .build();
+        return Response.<Long>builder().statusCode(HttpStatus.OK.value()).message("Đếm số lượng khách hàng duy nhất thành công").data(count).build();
     }
+
 
     private boolean isAdmin(User user) {
         for (Role role : user.getRoles()) {

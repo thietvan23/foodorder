@@ -20,6 +20,10 @@ import com.haui.FoodApp.exception.CustomAccessDeniedHandler;
 import com.haui.FoodApp.exception.JwtAuthenticationEntryPoint;
 import com.haui.FoodApp.menu.Repository.MenuRepository;
 import com.haui.FoodApp.order.controller.OrderController;
+import com.haui.FoodApp.order.entity.Order;
+import com.haui.FoodApp.enums.PaymentGateway;
+import com.haui.FoodApp.enums.PaymentStatus;
+import com.haui.FoodApp.payment.entity.Payment;
 import com.haui.FoodApp.order.repository.OrderItemRepository;
 import com.haui.FoodApp.order.repository.OrderRepository;
 import com.haui.FoodApp.order.service.OrderServiceImpl;
@@ -375,6 +379,27 @@ class SecurityApiTest {
         mvc.perform(get("/api/payment/all").header("Authorization", bearer())).andExpect(status().isOk());
         mvc.perform(get("/api/payment/87").header("Authorization", bearer())).andExpect(status().isNotFound());
         verify(payments).findById(87L);
+    }
+
+    @Test
+    void repeatingSameMockPaymentReturnsOriginalTransaction() throws Exception {
+        Order order = Order.builder().id(87L).user(user).paymentStatus(PaymentStatus.COMPLETED).build();
+        Payment payment = Payment.builder().order(order).user(user).paymentGateway(PaymentGateway.MOCK)
+                .paymentStatus(PaymentStatus.COMPLETED).transactionId("MOCK-original").build();
+        when(orders.findByIdForPayment(87L, 42L)).thenReturn(Optional.of(order));
+        when(payments.findByOrder_Id(87L)).thenReturn(Optional.of(payment));
+
+        mvc.perform(post("/api/payment/mock").header("Authorization", bearer()).contentType(APPLICATION_JSON)
+                        .content("""
+                                {"orderId":87,"success":true}
+                                """))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.transactionId").value("MOCK-original"));
+        mvc.perform(post("/api/payment/mock").header("Authorization", bearer()).contentType(APPLICATION_JSON)
+                        .content("""
+                                {"orderId":87,"success":false}
+                                """))
+                .andExpect(status().isConflict());
+        verify(payments, never()).save(any());
     }
 
     @Test

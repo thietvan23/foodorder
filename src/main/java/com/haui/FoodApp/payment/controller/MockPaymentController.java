@@ -2,18 +2,16 @@ package com.haui.FoodApp.payment.controller;
 
 import com.haui.FoodApp.payment.dto.PaymentRequest;
 import com.haui.FoodApp.payment.dto.PaymentResult;
+import com.haui.FoodApp.payment.entity.Payment;
 import com.haui.FoodApp.payment.service.PaymentService;
 import com.haui.FoodApp.response.Response;
-import java.util.List;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Profile;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 
 @RestController
@@ -23,19 +21,9 @@ import org.springframework.web.bind.annotation.RestController;
 public class MockPaymentController {
     private final PaymentService paymentService;
 
-    @GetMapping("/all")
-    public Response<List<PaymentResult>> all() {
-        return paymentService.getAllPayments();
-    }
-
-    @GetMapping("/{paymentId}")
-    public Response<PaymentResult> findById(@PathVariable Long paymentId) {
-        return paymentService.getPaymentById(paymentId);
-    }
-
     @PostMapping("/mock")
     public Response<PaymentResult> simulate(@Valid @RequestBody PaymentRequest paymentRequest){
-        var payment = paymentService.simulate(
+        Payment payment = paymentService.simulate(
                 paymentRequest.orderId(),
                 paymentRequest.success()
         );
@@ -46,8 +34,18 @@ public class MockPaymentController {
                         paymentRequest.orderId(),
                         payment.getTransactionId(),
                         payment.getAmount(),
-                        payment.getPaymentStatus()))
+                        payment.getPaymentStatus(), payment.getId()))
                 .build();
     }
+    @GetMapping("/all")
+    public ResponseEntity<Response<List<PaymentResult>>> all(){
+        return ResponseEntity.ok(paymentService.getAllPayments());
+    }
+    @GetMapping("/{paymentId}")
+    public ResponseEntity<Response<PaymentResult>> findById(@PathVariable("paymentId") Long paymentId){
+
+        return ResponseEntity.ok(paymentService.getPaymentById(paymentId));
+    }
+
 
 }

@@ -30,8 +30,18 @@ Các đường dẫn Java dưới đây tính từ `src/main/java/com/haui/FoodA
 | Giỏ hàng | carts/controller/CartController.java, carts/Service/, carts/dto/ | Lấy tài khoản từ JWT, thêm món bằng menuId và quantity, tăng giảm số lượng, tính giá trên server |
 | Đơn hàng | order/controller/, order/service/, order/repository/ | Checkout và lịch sử theo JWT, kiểm tra chủ đơn, phân quyền cập nhật trạng thái |
 | Dữ liệu | Các thư mục entity/, enums/, src/main/resources/application.properties | Dùng IDENTITY, khóa ngoại và cấu hình môi trường từ main |
-| Thanh toán | payment/controller/MockPaymentController.java, payment/service/, payment/repository/PaymentRepository.java, config/SecurityConfig.java | Khôi phục hai API đọc của Van. Service lấy ID qua CurrentUserService. Chặn thanh toán lặp, đơn đã hủy và đơn thất bại |
-| Kiểm thử | src/test/java/com/haui/FoodApp/ | Giữ bộ test của main và thêm paymentReadsRequireOwnershipOrAdmin trong SecurityApiTest |
+| Thanh toán | payment/controller/MockPaymentController.java, payment/service/, payment/repository/PaymentRepository.java, config/SecurityConfig.java | Khôi phục hai API đọc của Van. Service lấy ID qua CurrentUserService. Gửi lại cùng kết quả trả giao dịch cũ. Kết quả khác trả HTTP 409. Chặn thanh toán mới cho đơn đã hủy hoặc thất bại |
+| Kiểm thử | src/test/java/com/haui/FoodApp/ | Giữ bộ test của main và thêm kiểm thử quyền xem giao dịch và gửi lại kết quả thanh toán trong SecurityApiTest |
+
+## Đối chiếu với bản Van gốc
+
+[Xem lịch sử từng commit và những thay đổi cần giữ để tích hợp JWT](docs/VAN.md).
+
+Dùng `git diff 2a13e8e HEAD -- src/main/java/com/haui/FoodApp` để xem phần thay đổi so với bản trước khi có JWT.
+
+- Cart giữ cách tạo giỏ khi chưa có và cộng dồn theo mã món. Khi xóa, chỉ tìm dòng trong giỏ của tài khoản đăng nhập. Thêm món vẫn nhận menuId và quantity, nay qua AddCartItemRequest.
+- Order chuyển từng món trong giỏ thành OrderItem, tính lại thành tiền từ đơn giá đã lưu và số lượng rồi cộng thành tổng đơn. Theo luồng gốc của Van, service lưu đơn bằng save(), gắn đơn cho từng dòng, gọi saveAll() một lần rồi gọi cartService.clearCart() trong cùng giao dịch.
+- Payment giữ các đường dẫn của Van và dùng tài khoản đăng nhập thay cho ID cố định. Khi gửi lại cùng kết quả cho cùng đơn, API trả về đúng transactionId đã tạo.
 
 ## Thử luồng mua hàng
 
