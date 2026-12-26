@@ -2,6 +2,9 @@ package com.haui.FoodApp.payment.service;
 
 import com.haui.FoodApp.auth_users.entity.User;
 import com.haui.FoodApp.security.CurrentUserService;
+import com.haui.FoodApp.email_notification.dto.NotificationDTO;
+import com.haui.FoodApp.email_notification.service.NotificationService;
+import com.haui.FoodApp.enums.NotificationType;
 import com.haui.FoodApp.enums.PaymentGateway;
 import com.haui.FoodApp.enums.PaymentStatus;
 import com.haui.FoodApp.exception.NotFoundException;
@@ -17,10 +20,14 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.thymeleaf.TemplateEngine;
+import org.thymeleaf.context.Context;
 import com.haui.FoodApp.exception.ConflictException;
 import com.haui.FoodApp.enums.OrderStatus;
 
 import java.time.LocalDateTime;
+import java.time.Year;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -33,6 +40,8 @@ public class MockPaymentService implements  PaymentService {
     private final OrderRepository orderRepository;
     private final PaymentRepository paymentRepository;
     private final CurrentUserService currentUserService;
+    private final NotificationService notificationService;
+    private final TemplateEngine templateEngine;
 
 
     @Transactional
@@ -72,7 +81,38 @@ public class MockPaymentService implements  PaymentService {
                 .failureReason(result == PaymentStatus.FAILED ? "Thanh toán thất bại" : null)
                 .build();
         order.setPaymentStatus(result);
-        return paymentRepository.save(payment);
+        Payment savedPayment = paymentRepository.save(payment);
+
+        sendPaymentNotification(order, savedPayment);
+
+        return savedPayment;
+    }
+
+    private void sendPaymentNotification(Order order, Payment payment) {
+        boolean success = payment.getPaymentStatus() == PaymentStatus.COMPLETED;
+
+        Context context = new Context();
+        context.setVariable("customerName", order.getUser().getName());
+        context.setVariable("orderId", order.getId());
+        context.setVariable("amount", payment.getAmount());
+        context.setVariable("transactionId", payment.getTransactionId());
+        context.setVariable("paymentDate",
+                payment.getPaymentDate().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")));
+        context.setVariable("failureReason", payment.getFailureReason());
+        context.setVariable("currentYear", Year.now().getValue());
+
+        String template = success ? "payment-success" : "payment-failed";
+        String subject = success ? "Thanh toán thành công đơn hàng #" : "Thanh toán thất bại đơn hàng #";
+        String htmlContent = templateEngine.process(template, context);
+
+        notificationService.sendNotification(
+                NotificationDTO.builder()
+                        .recipient(order.getUser().getEmail())
+                        .subject(subject + order.getId())
+                        .body(htmlContent)
+                        .isHtml(true)
+                        .type(NotificationType.EMAIL)
+                        .build());
     }
 
     @Transactional(readOnly = true)

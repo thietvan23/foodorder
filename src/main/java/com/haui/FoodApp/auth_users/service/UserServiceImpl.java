@@ -4,6 +4,9 @@ import com.haui.FoodApp.auth_users.dto.UpdateUserRequest;
 import com.haui.FoodApp.auth_users.dto.UserDTO;
 import com.haui.FoodApp.auth_users.entity.User;
 import com.haui.FoodApp.auth_users.repository.UserRepository;
+import com.haui.FoodApp.email_notification.dto.NotificationDTO;
+import com.haui.FoodApp.email_notification.service.NotificationService;
+import com.haui.FoodApp.enums.NotificationType;
 import com.haui.FoodApp.exception.BadRequestException;
 import com.haui.FoodApp.exception.ConflictException;
 import com.haui.FoodApp.response.Response;
@@ -24,8 +27,13 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
+import org.thymeleaf.TemplateEngine;
+import org.thymeleaf.context.Context;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
+import java.time.Year;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -41,6 +49,8 @@ public class UserServiceImpl implements UserService {
     private final PasswordEncoder passwordEncoder;
     private final AwsS3Service awsS3Service;
     private final ModelMapper modelMapper;
+    private final NotificationService notificationService;
+    private final TemplateEngine templateEngine;
 
     @Override
     @Transactional(readOnly = true)
@@ -175,6 +185,8 @@ public class UserServiceImpl implements UserService {
         userRepository.saveAndFlush(user);
         log.info("Vô hiệu hóa tài khoản, userId={}", user.getId());
 
+        sendDeactivationEmail(user);
+
         return Response.<Void>builder()
                 .statusCode(HttpStatus.OK.value())
                 .message("Vô hiệu hóa tài khoản thành công")
@@ -198,6 +210,26 @@ public class UserServiceImpl implements UserService {
                 .message("Lấy danh sách người dùng thành công")
                 .data(userDTOs)
                 .build();
+    }
+
+    private void sendDeactivationEmail(User user) {
+        Context context = new Context();
+        context.setVariable("customerName", user.getName());
+        context.setVariable("email", user.getEmail());
+        context.setVariable("deactivationDate",
+                LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")));
+        context.setVariable("currentYear", Year.now().getValue());
+
+        String htmlContent = templateEngine.process("account-deactivation-confirmation", context);
+
+        notificationService.sendNotification(
+                NotificationDTO.builder()
+                        .recipient(user.getEmail())
+                        .subject("Xác nhận vô hiệu hóa tài khoản")
+                        .body(htmlContent)
+                        .isHtml(true)
+                        .type(NotificationType.EMAIL)
+                        .build());
     }
 
     // Khóa trước khi đọc để hai lần đổi ảnh hoặc vô hiệu hóa không ghi đè nhau.
