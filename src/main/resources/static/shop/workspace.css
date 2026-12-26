@@ -422,3 +422,89 @@ dialog .share-prompt input {
   margin: 0;
   accent-color: var(--action);
 }
+#reviews {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.review {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.review:last-of-type {
+  border-bottom: 0;
+}
+.review p {
+  margin: 6px 0 0;
+  white-space: pre-line;
+}
+.score {
+  display: inline-flex;
+  vertical-align: bottom;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.score .icon {
+  width: 18px;
+  height: 18px;
+  color: var(--orange);
+  fill: currentColor;
+}
+dialog .rate {
+  margin: 0 0 0 auto;
+  padding: 0 10px;
+}
+.rate .icon {
+  width: 18px;
+  height: 18px;
+}
+.rating {
+  border: 0;
+  padding: 0;
+  margin: 14px 0;
+  min-width: 0;
+}
+.rating legend {
+  padding: 0;
+  font-size: 15px;
+}
+.rating > div {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+}
+dialog .rating label {
+  position: relative;
+  margin: 0;
+}
+dialog .rating input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.rating span {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  border: 1px solid #95877f;
+  border-radius: 12px;
+  font-weight: 600;
+}
+.rating label:hover span {
+  background: var(--soft);
+}
+.rating input:checked + span {
+  background: var(--action);
+  border-color: var(--action);
+  color: white;
+}
+.rating input:focus-visible + span {
+  outline: 3px solid #1863b9;
+  outline-offset: 2px;
+}
