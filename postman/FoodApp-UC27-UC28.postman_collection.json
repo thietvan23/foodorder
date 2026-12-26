@@ -1,0 +1,202 @@
+{
+  "info": {
+    "name": "FoodApp • UC27–UC28 • Đánh giá món ăn",
+    "description": "Chạy trên dữ liệu thử, theo thứ tự. Đặt token từ data.token khi đăng nhập, orderId của đơn DELIVERED chưa đánh giá và menuId có trong đơn.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8090"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "orderId",
+      "value": "1"
+    },
+    {
+      "key": "menuId",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "Chưa đăng nhập",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/reviews",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"orderId\": {{orderId}},\n  \"menuId\": {{menuId}},\n  \"rating\": 9,\n  \"comment\": \"Rất ngon\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP và statusCode = 401\", function () {",
+              "    pm.response.to.have.status(401);",
+              "    pm.expect(pm.response.json().statusCode).to.eql(401);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "UC27 • Gửi đánh giá",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/reviews",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"orderId\": {{orderId}},\n  \"menuId\": {{menuId}},\n  \"rating\": 9,\n  \"comment\": \"Rất ngon\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP và statusCode = 201\", function () {",
+              "    pm.response.to.have.status(201);",
+              "    pm.expect(pm.response.json().statusCode).to.eql(201);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "UC27 • Gửi trùng",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/reviews",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"orderId\": {{orderId}},\n  \"menuId\": {{menuId}},\n  \"rating\": 9,\n  \"comment\": \"Rất ngon\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP và statusCode = 409\", function () {",
+              "    pm.response.to.have.status(409);",
+              "    pm.expect(pm.response.json().statusCode).to.eql(409);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "UC28 • Xem đánh giá",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/reviews/menu-item/{{menuId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP và statusCode = 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(pm.response.json().statusCode).to.eql(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "UC28 • Điểm trung bình",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/reviews/menu-item/rating/{{menuId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP và statusCode = 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(pm.response.json().statusCode).to.eql(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

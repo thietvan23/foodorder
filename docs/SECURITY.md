@@ -259,4 +259,4 @@ Kiểm tra riêng bằng JAR chạy trên loopback và PostgreSQL 17.10 tạm, d
 
 - Không thay đổi database của người dùng. Khi dùng dữ liệu có sẵn, email nên được lưu theo dạng chữ thường đã chuẩn hóa. Repository dùng `findByEmail` và `existsByEmail` theo yêu cầu, PostgreSQL so sánh chuỗi chính xác. Không chạy chuyển đổi dữ liệu cũ.
 - Ba API thanh toán chỉ có trong profile `mock-payment`. Cần cho phép giá trị MOCK trong cột payment_gateway. Chưa tích hợp VNPay thật.
-- Chưa triển khai controller danh mục, thực đơn, đánh giá, email hay frontend. Quy tắc truy cập đã khai báo không tự tạo endpoint.
+- Đánh giá và email được mô tả trong [REVIEW_EMAIL.md](REVIEW_EMAIL.md). Quy tắc truy cập đã khai báo không tự tạo endpoint.

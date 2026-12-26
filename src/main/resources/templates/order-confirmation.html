@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Xác nhận đơn hàng</title>
+    <style>
+        body {
+            background-color: #f4f4f4 !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            font-family: 'Arial', sans-serif;
+            font-size: 16px;
+            color: #333;
+            line-height: 1.5;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #ffffff;
+            border-radius: 8px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            color: #ff6600;
+            margin-bottom: 20px;
+            text-align: center;
+            font-size: 24px;
+        }
+
+        p {
+            margin-bottom: 16px;
+        }
+
+        .order-details {
+            margin-top: 20px;
+            border-top: 1px solid #eee;
+            padding-top: 10px;
+        }
+
+        .order-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #eee;
+        }
+
+        .order-item:last-child {
+            border-bottom: none;
+        }
+
+        .total {
+            font-weight: bold;
+            margin-top: 10px;
+            font-size: 18px;
+            color: #ff6600;
+        }
+
+        .button {
+            display: inline-block;
+            padding: 12px 24px;
+            background-color: #ff6600;
+            color: white;
+            text-decoration: none;
+            border-radius: 6px;
+            margin-top: 20px;
+            text-align: center;
+            transition: background-color 0.3s ease;
+        }
+
+        .button:hover {
+            background-color: #cc5200;
+        }
+
+        .footer {
+            margin-top: 25px;
+            text-align: center;
+            color: #888;
+            font-size: 14px;
+        }
+
+        .greeting {
+            font-style: italic;
+            color: #4CAF50;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>Xác nhận đơn hàng</h1>
+        <p class="greeting">Xin chào <span th:text="${customerName}"></span>,</p>
+        <p>Cảm ơn bạn đã đặt món tại Bếp Nhà!</p>
+        <div class="order-details">
+            <h2>Chi tiết đơn hàng</h2>
+            <p>Mã đơn hàng: <span th:text="${orderId}"></span></p>
+            <p>Ngày đặt: <span th:text="${orderDate}"></span></p>
+            <p>Địa chỉ giao hàng: <span th:text="${deliveryAddress}"></span></p>
+            <p>Số loại món: <span th:text="${totalItems}"></span></p>
+
+            <div class="order-items">
+                <div class="order-item" th:each="item : ${orderItems}">
+                    <span><span th:text="${item.menu.name}"></span> x <span th:text="${item.quantity}"></span>
+                        <b> <span th:text="${item.subtotal}"></span> đ</b></span>
+                </div>
+            </div>
+
+            <p class="total">Tổng tiền: <span th:text="${totalAmount}"></span> đ</p>
+        </div>
+        <a class="button" th:href="${paymentLink}">Thanh toán đơn hàng</a>
+        <p>Đăng nhập, mở lịch sử đơn hàng và chọn đơn này để thanh toán.</p>
+
+        <div class="footer">
+            <p>Email này được gửi tự động từ hệ thống đặt món Bếp Nhà.</p>
+            <p>&copy; <span th:text="${currentYear}">2026</span> Bếp Nhà.</p>
+        </div>
+    </div>
+</body>
+
+</html>

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Thanh toán thất bại</title>
+    <style>
+        body {
+            background-color: #f8f9fa;
+            margin: 0;
+            padding: 0;
+            font-family: 'Arial', sans-serif;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 20px auto;
+            padding: 30px;
+            background-color: #ffffff;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 25px;
+        }
+
+        .error-icon {
+            color: #dc3545;
+            font-size: 60px;
+            margin-bottom: 20px;
+        }
+
+        h1 {
+            color: #dc3545;
+            margin: 0;
+        }
+
+        .order-details {
+            background-color: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 25px 0;
+        }
+
+        .detail-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+
+        .detail-label {
+            font-weight: bold;
+            color: #495057;
+        }
+
+        .button {
+            display: block;
+            width: 100%;
+            padding: 12px;
+            background-color: #dc3545;
+            color: white;
+            text-align: center;
+            text-decoration: none;
+            border-radius: 6px;
+            font-weight: bold;
+            margin: 25px 0;
+        }
+
+        .footer {
+            text-align: center;
+            color: #6c757d;
+            font-size: 14px;
+            margin-top: 30px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="error-icon">✗</div>
+            <h1>Thanh toán thất bại</h1>
+        </div>
+
+        <p>Xin chào <span th:text="${customerName}"></span>,</p>
+        <p>Thanh toán cho đơn hàng #<span th:text="${orderId}"></span> không thành công.</p>
+
+        <div class="order-details">
+            <div class="detail-row">
+                <span class="detail-label">Lý do:</span>
+                <span th:text="${failureReason}"></span>
+            </div>
+            <div class="detail-row">
+                <span class="detail-label">Mã giao dịch:</span>
+                <span th:text="${transactionId}"></span>
+            </div>
+            <div class="detail-row">
+                <span class="detail-label">Số tiền (đ):</span>
+                <span th:text="${amount}"></span>
+            </div>
+        </div>
+
+        <div class="footer">
+            <p>Email này được gửi tự động từ hệ thống đặt món Bếp Nhà.</p>
+            <p>&copy; <span th:text="${currentYear}">2026</span> Bếp Nhà.</p>
+        </div>
+    </div>
+</body>
+
+</html>

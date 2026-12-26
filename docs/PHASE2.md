@@ -136,7 +136,7 @@ Build bằng Java 21, Maven trên bản sao đã đối chiếu mã nguồn đ�
 | Ảnh | Đã thử lưu và thay PNG, JPEG, WebP bằng AWS SDK với S3rver cục bộ. Đã kiểm tra xóa ảnh sau commit và dọn ảnh mới khi PostgreSQL rollback do trùng email |
 | Bảo toàn dữ liệu | Đã kiểm tra đơn, chi tiết đơn, thanh toán, đánh giá, vai trò, giỏ và dòng giỏ vẫn còn sau vô hiệu hóa |
 
-Chưa kiểm tra với bucket AWS thật. UC29 chưa có, nên UC05 chưa gửi email xác nhận. Chưa có API gán vai trò cho người dùng. Không thay đổi nghiệp vụ giỏ hàng, đơn hàng hoặc thanh toán.
+Chưa kiểm tra với bucket AWS thật. UC05 gửi email xác nhận khi đã [cấu hình SMTP](REVIEW_EMAIL.md). Chưa có API gán vai trò cho người dùng. Không thay đổi nghiệp vụ giỏ hàng, đơn hàng hoặc thanh toán.
 
 ## Danh sách tệp
 

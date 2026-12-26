@@ -102,15 +102,58 @@ function profile(backToCart = false) {
       toast("Tài khoản đã được vô hiệu hóa");
     });
 }
+const score = (value) =>
+  `<span class="score">${icon("star")}${Number(value).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}/10</span>`;
+const reviewCard = (r) =>
+  `<div class="review"><div class="row"><strong>${esc(r.username || "Khách hàng")}</strong>${score(r.rating)}</div><small>${dateText(r.createdAt)}</small>${r.comment ? `<p>${esc(r.comment)}</p>` : ""}</div>`;
+async function loadReviews(id, box) {
+  const draw = (html) => {
+    if (box.isConnected) box.innerHTML = "<h3>Đánh giá</h3>" + html;
+  };
+  draw("<p>Đang tải đánh giá…</p>");
+  try {
+    const [average, reviews] = await Promise.all([
+      api("reviews/menu-item/rating/" + id),
+      api("reviews/menu-item/" + id),
+    ]);
+    if (!reviews.length) return draw("<p>Chưa có đánh giá nào.</p>");
+    const more = reviews.length - 5;
+    draw(
+      `<p>${score(average)} · ${reviews.length} đánh giá</p>${reviews.slice(0, 5).map(reviewCard).join("")}${more > 0 ? `<button class="link" data-more>Xem thêm ${more} đánh giá</button>` : ""}`,
+    );
+    const button = box.querySelector("[data-more]");
+    if (button)
+      button.onclick = () => {
+        button.insertAdjacentHTML(
+          "beforebegin",
+          reviews.slice(5).map(reviewCard).join(""),
+        );
+        // Giữ vị trí bàn phím ở đánh giá đầu tiên vừa mở.
+        const next = box.querySelectorAll(".review")[5];
+        button.remove();
+        next.tabIndex = -1;
+        next.focus();
+      };
+  } catch {
+    // Đánh giá lỗi không chặn việc xem hoặc đặt món.
+    draw(
+      '<p>Chưa tải được đánh giá.</p><button class="link" data-retry>Thử lại</button>',
+    );
+    const retry = box.querySelector("[data-retry]");
+    if (retry) retry.onclick = () => loadReviews(id, box);
+  }
+}
 async function dishDetail(id) {
   const m = preview ? menu.find((x) => x.id === id) : await api("menu/" + id);
   show(
     esc(m.name),
     `${image(m)}<p>${esc(m.description || catalog.find((c) => c.id === m.categoryId)?.name || "")}</p>
  <b class="price">${money(m.price)}</b>
- ${canBuy() ? '<button class="primary" id="buy">Thêm vào giỏ</button>' : ""}`,
+ ${canBuy() ? '<button class="primary" id="buy">Thêm vào giỏ</button>' : ""}
+ ${preview ? "" : '<section id="reviews" aria-live="polite"></section>'}`,
   );
   if ($("#buy")) $("#buy").onclick = () => run(() => buyFromDialog(id));
+  if (!preview) loadReviews(id, $("#reviews"));
 }
 async function buyFromDialog(id) {
   if (!token && !preview) {
@@ -269,7 +312,47 @@ async function myOrders() {
           )),
     );
 }
+async function reviewDish(order, item) {
+  // Mỗi món trong một đơn chỉ được đánh giá một lần.
+  const reviews = await api("reviews/menu-item/" + item.menuId);
+  const existing = reviews.find((r) => r.orderId === order.id);
+  if (!dialog.open) return;
+  if (existing) return showReview("Đánh giá của bạn", existing, order);
+  show(
+    "Đánh giá món ăn",
+    `<p><strong>${esc(item.menu?.name || "Món #" + item.menuId)}</strong><br>Đơn #${order.id}</p>
+ <form id="reviewForm">
+ <fieldset class="rating"><legend>Điểm của bạn</legend>
+ <div>${Array.from({ length: 10 }, (_, i) => `<label><input type="radio" name="rating" value="${i + 1}" required><span>${i + 1}</span></label>`).join("")}</div>
+ <small>1 là rất tệ, 10 là tuyệt vời</small></fieldset>
+ <label>Nhận xét (không bắt buộc)<textarea name="comment" maxlength="500" rows="4" aria-describedby="commentCount"></textarea></label>
+ <small id="commentCount">0/500 ký tự</small>
+ <button class="primary">Gửi đánh giá</button></form>
+ <button class="link" id="return">Trở lại đơn</button>`,
+  );
+  $("#return").onclick = () => orderDetail(order);
+  $("#reviewForm textarea").oninput = (e) =>
+    ($("#commentCount").textContent = e.target.value.length + "/500 ký tự");
+  onSubmit("#reviewForm", async (data) => {
+    $("[role=alert]").textContent = "";
+    const review = await api("reviews", "POST", {
+      orderId: order.id,
+      menuId: item.menuId,
+      rating: Number(data.get("rating")),
+      comment: data.get("comment").trim() || null,
+    });
+    if (dialog.open) showReview("Cảm ơn bạn đã đánh giá", review, order);
+  });
+}
+function showReview(title, review, order) {
+  show(
+    title,
+    `<p>${esc(review.menuName || "")} · Đơn #${order.id}</p>${reviewCard(review)}<button class="primary" id="return">Trở lại đơn</button>`,
+  );
+  $("#return").onclick = () => orderDetail(order);
+}
 function orderDetail(order, admin = false, placed = false) {
+  const reviewable = !admin && order.orderStatus === "DELIVERED";
   const payable =
     !admin &&
     order.paymentStatus === "PENDING" &&
@@ -279,12 +362,22 @@ function orderDetail(order, admin = false, placed = false) {
     `
  <p>${dateText(order.orderDate)}</p>${badge(order.orderStatus, orderStates)} ${badge(order.paymentStatus, payStates)}
  ${admin && order.user ? `<p>${esc(order.user.name)} · ${esc(order.user.phoneNumber || "")}<br>${esc(order.user.address || "")}</p>` : ""}
- ${(order.orderItems || []).map((i) => `<button class="option order" data-line="${i.id}">${esc(i.menu?.name || "Món #" + i.menuId)} × ${i.quantity}<b>${money(i.subtotal)}</b></button>`).join("")}
+ ${(order.orderItems || []).map((i) => `<button class="option order" data-line="${i.id}">${esc(i.menu?.name || "Món #" + i.menuId)} × ${i.quantity}<b>${money(i.subtotal)}</b></button>${reviewable ? `<button class="link rate" data-rate="${i.id}" aria-label="Đánh giá ${esc(i.menu?.name || "món #" + i.menuId)}">${icon("star")}Đánh giá</button>` : ""}`).join("")}
  <div class="row total"><b>Tổng tiền</b><b class="price">${money(order.totalAmount)}</b></div>
  ${payable ? '<button id="pay" class="primary">Thanh toán mô phỏng</button>' : ""}
  ${admin ? "" : '<button class="link" id="history">Đơn của tôi</button>'}`,
   );
   if (!admin) $("#history").onclick = () => run(myOrders);
+  dialog.querySelectorAll("[data-rate]").forEach(
+    (b) =>
+      (b.onclick = () =>
+        run(() =>
+          reviewDish(
+            order,
+            order.orderItems.find((i) => i.id === Number(b.dataset.rate)),
+          ),
+        )),
+  );
   dialog.querySelectorAll("[data-line]").forEach(
     (b) =>
       (b.onclick = () =>

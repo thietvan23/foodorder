@@ -10,6 +10,7 @@ import com.haui.FoodApp.auth_users.service.UserServiceImpl;
 import com.haui.FoodApp.config.AwsS3Config;
 import com.haui.FoodApp.config.ModelMapperConfig;
 import com.haui.FoodApp.config.SecurityConfig;
+import com.haui.FoodApp.email_notification.service.NotificationService;
 import com.haui.FoodApp.exception.CustomAccessDeniedHandler;
 import com.haui.FoodApp.exception.JwtAuthenticationEntryPoint;
 import com.haui.FoodApp.role.controller.RoleController;
@@ -88,6 +89,7 @@ class AccountRoleApiTest {
     @MockitoBean private UserRepository users;
     @MockitoBean private RoleRepository roles;
     @MockitoBean private S3Client s3;
+    @MockitoBean private NotificationService notifications;
 
     private User user;
     private Role authority;
