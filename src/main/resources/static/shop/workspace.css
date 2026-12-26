@@ -408,3 +408,17 @@ button:disabled {
     font-size: 14px;
   }
 }
+dialog .share-prompt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+}
+dialog .share-prompt input {
+  width: 21px;
+  height: 21px;
+  flex: none;
+  margin: 0;
+  accent-color: var(--action);
+}

@@ -130,11 +130,12 @@ $("#askAI").onclick = () => {
   recommend();
 };
 function recommendationMessage(meta) {
+  if (meta?.source === "RANDOM") return "Bếp đã chọn ngẫu nhiên từ thực đơn.";
   if (meta?.source === "AI") return "Gemini đã chọn các món sau cho bạn.";
   if (meta?.source !== "BEST_SELLERS") return "Chưa có món phù hợp. Hãy thử mô tả khác.";
   const reasons = {
     MISSING_KEY: "Máy chủ chưa được cấp khóa Gemini.",
-    NO_TAGS: "Hãy thử nêu tên món hoặc khẩu vị, ví dụ “cơm gà ít cay”.",
+    NO_TAGS: "Hãy thử nêu tên món hoặc cho phép Gemini đọc cả câu.",
     BAD_REQUEST: "Gemini từ chối yêu cầu. Cần kiểm tra khóa và cấu hình.",
     ACCESS_DENIED: "Gemini từ chối quyền truy cập.",
     MODEL_NOT_FOUND: "Không tìm thấy mô hình Gemini đã cấu hình.",
@@ -149,12 +150,18 @@ function recommend() {
     "Gợi ý món với AI",
     `<form id="suggest">
  <label>Hôm nay bạn muốn ăn gì?<textarea name="prompt" required maxlength="300" rows="3" placeholder="Ví dụ: Thích cơm gà, ít cay, ít dầu"></textarea></label>
- <div class="chips">${["Món ăn nhẹ", "Cơm ít cay", "Bún bò", "Trà trái cây"].map((q) => `<button type="button">${q}</button>`).join("")}</div>
+ <div class="chips">${["Chọn ngẫu nhiên 1 món", "Món ăn nhẹ", "Cơm ít cay", "Bún bò"].map((q) => `<button type="button">${q}</button>`).join("")}</div>
+ <label class="share-prompt"><input type="checkbox" name="sharePrompt" checked>Gửi toàn bộ câu hỏi cho Gemini</label>
+ <small>Không nhập thông tin cá nhân. “Chọn ngẫu nhiên 1 món” không cần Gemini.</small>
  <button class="primary">Gợi ý cho tôi</button></form>
  <div id="suggestions" aria-live="polite"></div>`,
   );
   const box = $("#suggestions"),
     input = $("#suggest textarea");
+  const share = $("#suggest [name=sharePrompt]");
+  const shareKey = "share-prompt-" + current.id;
+  share.checked = localStorage.getItem(shareKey) !== "false";
+  share.onchange = () => localStorage.setItem(shareKey, String(share.checked));
   input.focus();
   dialog.querySelectorAll(".chips button").forEach(
     (b) =>
@@ -170,13 +177,27 @@ function recommend() {
     $("[role=alert]").textContent = "";
     let result;
     try {
-      result = await api("menu/recommendations", "POST", { prompt }, true);
+      const sharePrompt = data.has("sharePrompt");
+      // Chọn nhanh ngay trên thực đơn đã tải, kể cả khi backend chưa bật AI.
+      const quickPick = /^(?:chon |lay )?(?:ngau nhien|random)(?: cho (?:toi|minh))?(?: (?:1|mot) mon)?$/.test(
+        fold(prompt).replace(/[^a-z0-9]+/g, " ").trim(),
+      );
+      if (quickPick && menu.length) {
+        const last = box.dataset.last;
+        const pool = menu.length > 1 ? menu.filter((m) => String(m.id) !== last) : menu;
+        const dish = pool[Math.floor(Math.random() * pool.length)];
+        box.dataset.last = dish.id;
+        result = { meta: { source: "RANDOM" }, data: [dish] };
+      } else {
+        result = await api("menu/recommendations", "POST", { prompt, sharePrompt }, true);
+      }
     } finally {
       box.textContent = "";
     }
     if (!box.isConnected) return;
     box.innerHTML =
       `<p>${esc(recommendationMessage(result.meta))}</p>` +
+      (result.meta?.source === "RANDOM" ? '<button type="submit" form="suggest" class="link">Chọn lại</button>' : "") +
       result.data
         .map(
           (m) =>
@@ -184,7 +205,7 @@ function recommend() {
         )
         .join("");
     box
-      .querySelectorAll("button")
+      .querySelectorAll("[data-buy]")
       .forEach(
         (b) =>
           (b.onclick = () => run(() => buyFromDialog(Number(b.dataset.buy)))),
