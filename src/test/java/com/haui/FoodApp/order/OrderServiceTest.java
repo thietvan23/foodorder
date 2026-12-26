@@ -9,6 +9,8 @@ import com.haui.FoodApp.carts.entity.Cart;
 import com.haui.FoodApp.carts.entity.CartItem;
 import com.haui.FoodApp.carts.repository.CartRepository;
 import com.haui.FoodApp.config.ModelMapperConfig;
+import com.haui.FoodApp.email_notification.dto.NotificationDTO;
+import com.haui.FoodApp.email_notification.service.NotificationService;
 import com.haui.FoodApp.enums.OrderStatus;
 import com.haui.FoodApp.enums.PaymentStatus;
 import com.haui.FoodApp.exception.BadRequestException;
@@ -36,6 +38,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+import org.thymeleaf.TemplateEngine;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -65,6 +68,7 @@ class OrderServiceTest {
     private final CartRepository carts = mock(CartRepository.class);
     private final UserRepository users = mock(UserRepository.class);
     private final CurrentUserService current = mock(CurrentUserService.class);
+    private final NotificationService notifications = mock(NotificationService.class);
     private final User customer = User.builder().id(42L).address("Hà Nội")
             .roles(List.of(new Role(1L, "USER"))).build();
     private final Menu menu = Menu.builder().id(7L).price(BigDecimal.TEN).build();
@@ -76,7 +80,8 @@ class OrderServiceTest {
     void setUp() {
         CartServiceImpl cartService = new CartServiceImpl(carts, mock(CartItemRepository.class),
                 modelMapper, current, users, mock(MenuRepository.class));
-        service = new OrderServiceImpl(orders, items, users, modelMapper, carts, cartService, current);
+        service = new OrderServiceImpl(orders, items, users, modelMapper, carts, cartService, current,
+                notifications, mock(TemplateEngine.class));
         when(current.getCurrentUserId()).thenReturn(42L);
         when(current.getCurrentUser()).thenReturn(customer);
         when(users.findForUpdateById(42L)).thenReturn(Optional.of(customer));
@@ -125,6 +130,7 @@ class OrderServiceTest {
         assertThat(cart.getCartItems()).isEmpty();
         verify(carts).flush();
         verify(items).saveAll(any());
+        verify(notifications).sendNotification(any(NotificationDTO.class));
     }
 
     @Test
@@ -135,6 +141,7 @@ class OrderServiceTest {
         assertThatThrownBy(service::placeOrderFromCart).isInstanceOf(IllegalStateException.class);
         assertThat(cart.getCartItems()).hasSize(1);
         verify(carts, never()).flush();
+        verifyNoInteractions(notifications);
     }
 
     @Test

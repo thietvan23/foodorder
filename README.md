@@ -19,6 +19,10 @@ mvn spring-boot:run
 
 Giữ cùng JWT_SECRET để tiếp tục dùng token sau khi khởi động lại. Chỉ bật mock-payment khi thử nghiệm. Xem [Swagger](http://localhost:8090/swagger-ui/index.html) và [hướng dẫn xác thực](docs/SECURITY.md). Tải ảnh cần cấu hình AWS S3 theo [hướng dẫn tài khoản](docs/PHASE2.md).
 
+## Đánh giá và email
+
+Người mua gửi đánh giá món đã giao qua `POST /api/reviews`. Ứng dụng gửi email khi đặt hàng, thanh toán và vô hiệu hóa tài khoản nếu đã cấu hình SMTP. Xem [hướng dẫn](docs/REVIEW_EMAIL.md).
+
 ## Các thay đổi so với Van
 
 Các đường dẫn Java dưới đây tính từ `src/main/java/com/haui/FoodApp`.

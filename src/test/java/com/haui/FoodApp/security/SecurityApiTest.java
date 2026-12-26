@@ -16,6 +16,7 @@ import com.haui.FoodApp.carts.repository.CartItemRepository;
 import com.haui.FoodApp.carts.repository.CartRepository;
 import com.haui.FoodApp.config.ModelMapperConfig;
 import com.haui.FoodApp.config.SecurityConfig;
+import com.haui.FoodApp.email_notification.service.NotificationService;
 import com.haui.FoodApp.exception.CustomAccessDeniedHandler;
 import com.haui.FoodApp.exception.JwtAuthenticationEntryPoint;
 import com.haui.FoodApp.menu.Repository.MenuRepository;
@@ -127,6 +128,7 @@ class SecurityApiTest {
     @MockitoBean CartItemRepository cartItems;
     @MockitoBean MenuRepository menus;
     @MockitoBean PaymentRepository payments;
+    @MockitoBean NotificationService notifications;
 
     private User user;
     private Role role;
