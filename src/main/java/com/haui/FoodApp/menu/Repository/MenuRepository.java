@@ -15,6 +15,17 @@ public interface MenuRepository extends JpaRepository<Menu, Long> {
 
     List<Menu> findByCategory_IdAndNameContainingIgnoreCase(Long categoryId, String search);
 
+    @Query(value = """
+            SELECT m.* FROM menus m
+            WHERE (:preferred = '' OR concat_ws(' ', m.name, m.description) ~* :preferred)
+              AND (NOT :mild OR regexp_replace(concat_ws(' ', m.name, m.description),
+                    '\\m(không|ít) cay\\M', '', 'gi') !~* '\\m(cay|ớt|sa tế|spicy)\\M')
+            ORDER BY random()
+            LIMIT :maxRows
+            """, nativeQuery = true)
+    List<Menu> findRandomMenus(@Param("mild") boolean mild, @Param("preferred") String preferred,
+                               @Param("maxRows") int maxRows);
+
     // Khi không có từ khóa ưu tiên, cùng truy vấn này lấy các món bán chạy nhất.
     @Query(value = """
             SELECT m.*

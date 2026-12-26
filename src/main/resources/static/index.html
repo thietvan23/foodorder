@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bếp Nhà • Đặt món online</title>
+    <link rel="stylesheet" href="shop/style.css" />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="shop/workspace.css" />
+    <script defer src="shop/app.js"></script>
+    <script defer src="shop/customer.js"></script>
+    <script defer src="shop/admin.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <a class="logo" href="#home" aria-label="Bếp Nhà trang chủ">
+          <svg viewBox="0 0 54 48" aria-hidden="true">
+            <path
+              fill="currentColor"
+              d="M2 21Q2 19 5 19H49Q52 19 52 21Q50 36 36 40L37 43Q37 45 35 45H19Q17 45 17 43L18 40Q4 36 2 21"
+            />
+            <path
+              d="M16 14C20 9 11 10 16 5M27 14C32 8 22 9 27 2M38 14C42 9 33 10 38 5"
+              stroke="currentColor"
+              stroke-width="4"
+              fill="none"
+              stroke-linecap="round"
+            />
+            <path
+              d="M17 26v1m20-1v1m-14 3q4 5 8 0"
+              fill="none"
+              stroke="white"
+              stroke-width="3"
+              stroke-linecap="round"
+            /></svg
+          >Bếp Nhà</a
+        >
+        <nav>
+          <a href="#home">Trang chủ</a><a href="#menu">Thực đơn</a
+          ><a href="#saved">Yêu thích</a>
+        </nav>
+        <form role="search" id="search">
+          <i data-icon="search"></i
+          ><input
+            type="search"
+            aria-label="Tìm món ăn"
+            placeholder="Tìm món bạn thích..."
+            maxlength="100"
+          />
+        </form>
+        <button id="cart" aria-label="Giỏ hàng">
+          <i data-icon="shopping-bag"></i><span id="count">0</span>
+        </button>
+        <button class="primary" id="account">
+          <i data-icon="user-round"></i><span>Đăng nhập</span>
+        </button>
+      </div>
+    </header>
+    <main class="wrap">
+      <section class="hero">
+        <div>
+          <h1>
+            Đói bụng rồi?<br /><span
+              >Có Bếp Nhà!<svg viewBox="0 0 200 15" aria-hidden="true">
+                <path
+                  fill="currentColor"
+                  d="M1 12Q71 -6 190 6Q213 11 180 10Q81 5 6 15Z"
+                /></svg
+            ></span>
+          </h1>
+          <p>Món ngon mỗi ngày, giao tận tay bạn.</p>
+          <a class="primary" href="#menu"
+            >Khám phá thực đơn <i data-icon="arrow-right"></i
+          ></a>
+        </div>
+        <svg class="arrow" aria-hidden="true" viewBox="0 0 150 95">
+          <path
+            d="M5 73C63 97 83 19 51 35C18 51 94 96 139 9M113 16L141 6L144 35"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </section>
+      <section id="menu" aria-labelledby="heading">
+        <div id="categories" aria-label="Danh mục món ăn" role="group"></div>
+        <div class="toolbar">
+          <h2 id="heading">Hôm nay ăn gì?</h2>
+          <button hidden id="askAI">
+            <svg viewBox="0 0 24 24" class="icon" aria-hidden="true">
+              <path
+                d="M10 4Q10 13 2 13Q10 13 10 22Q10 13 18 13Q10 13 10 4ZM19 1V8M15.5 4.5H22.5"
+              /></svg
+            >Gợi ý AI
+          </button>
+          <label class="sort"
+            ><i data-icon="arrow-up-down"></i><span>Sắp xếp</span
+            ><i data-icon="chevron-down"></i>
+            <select aria-label="Sắp xếp món" id="sort">
+              <option value="">Mặc định</option>
+              <option value="1">Giá tăng dần</option>
+              <option value="-1">Giá giảm dần</option>
+              <option value="az">Tên A–Z</option>
+            </select></label
+          >
+        </div>
+        <div id="grid">Đang tải thực đơn…</div>
+      </section>
+      <button hidden id="viewCart" class="primary">
+        <i data-icon="shopping-bag"></i><span></span>
+      </button>
+      <footer></footer>
+    </main>
+    <section hidden id="workspace" aria-label="Khu vực quản trị"></section>
+    <dialog aria-labelledby="title"></dialog>
+    <div id="toast" role="status"></div>
+  </body>
+</html>
