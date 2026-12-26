@@ -14,6 +14,9 @@ import com.haui.FoodApp.carts.Service.CartService;
 import com.haui.FoodApp.carts.entity.Cart;
 import com.haui.FoodApp.carts.entity.CartItem;
 import com.haui.FoodApp.carts.repository.CartRepository;
+import com.haui.FoodApp.email_notification.dto.NotificationDTO;
+import com.haui.FoodApp.email_notification.service.NotificationService;
+import com.haui.FoodApp.enums.NotificationType;
 import com.haui.FoodApp.enums.OrderStatus;
 import com.haui.FoodApp.enums.PaymentStatus;
 import com.haui.FoodApp.exception.NotFoundException;
@@ -27,6 +30,7 @@ import com.haui.FoodApp.response.Response;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -34,8 +38,12 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.thymeleaf.TemplateEngine;
+import org.thymeleaf.context.Context;
 
 import java.math.BigDecimal;
+import java.time.Year;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 @Service
@@ -50,6 +58,11 @@ public class OrderServiceImpl implements OrderService {
     private final CartRepository cartRepository;
     private final CartService cartService;
     private final CurrentUserService currentUserService;
+    private final NotificationService notificationService;
+    private final TemplateEngine templateEngine;
+
+    @Value("${base.payment.link:}")
+    private String basePaymentLink;
 
     @Override
     @Transactional
@@ -100,6 +113,9 @@ public class OrderServiceImpl implements OrderService {
         orderDTO.setUser(null);
         cartService.clearCart();
         log.info("Đặt hàng thành công cho người dùng với ID: " + userId);
+
+        sendOrderConfirmationEmail(customer, orderDTO);
+
         return Response.<OrderDTO>builder().statusCode(HttpStatus.OK.value()).message("Đặt hàng thành công, vui lòng thanh toán").data(orderDTO).build();
     }
     @Override
@@ -182,6 +198,30 @@ public class OrderServiceImpl implements OrderService {
         return Response.<Long>builder().statusCode(HttpStatus.OK.value()).message("Đếm số lượng khách hàng duy nhất thành công").data(count).build();
     }
 
+    private void sendOrderConfirmationEmail(User customer, OrderDTO orderDTO) {
+        Context context = new Context();
+        context.setVariable("customerName", customer.getName());
+        context.setVariable("orderId", orderDTO.getId());
+        context.setVariable("orderDate", orderDTO.getOrderDate() == null ? ""
+                : orderDTO.getOrderDate().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")));
+        context.setVariable("deliveryAddress", customer.getAddress());
+        context.setVariable("totalItems", orderDTO.getOrderItems().size());
+        context.setVariable("orderItems", orderDTO.getOrderItems());
+        context.setVariable("totalAmount", orderDTO.getTotalAmount());
+        context.setVariable("paymentLink", basePaymentLink);
+        context.setVariable("currentYear", Year.now().getValue());
+
+        String htmlContent = templateEngine.process("order-confirmation", context);
+
+        notificationService.sendNotification(
+                NotificationDTO.builder()
+                        .recipient(customer.getEmail())
+                        .subject("Xác nhận đơn hàng #" + orderDTO.getId())
+                        .body(htmlContent)
+                        .isHtml(true)
+                        .type(NotificationType.EMAIL)
+                        .build());
+    }
 
     private boolean isAdmin(User user) {
         for (Role role : user.getRoles()) {

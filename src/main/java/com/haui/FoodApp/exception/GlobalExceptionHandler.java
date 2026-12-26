@@ -63,6 +63,9 @@ public class GlobalExceptionHandler {
                 if ("roles_role_key".equals(name)) {
                     return error(409, "Vai trò đã tồn tại");
                 }
+                if ("reviews_user_id_menu_id_order_id_key".equals(name)) {
+                    return error(409, "Bạn đã đánh giá món này trong đơn hàng");
+                }
             }
             if ("23503".equals(constraint.getSQLState()) && "users_roles_role_id_fkey".equals(name)) {
                 return error(409, "Vai trò đang được sử dụng");

@@ -6,6 +6,8 @@ import com.haui.FoodApp.carts.dto.CartItemDTO;
 import com.haui.FoodApp.carts.entity.CartItem;
 import com.haui.FoodApp.order.dto.OrderItemDTO;
 import com.haui.FoodApp.order.entity.OrderItem;
+import com.haui.FoodApp.review.dto.ReviewDTO;
+import com.haui.FoodApp.review.entity.Review;
 import com.haui.FoodApp.role.entity.Role;
 import org.modelmapper.Converter;
 import org.modelmapper.ModelMapper;
@@ -58,6 +60,15 @@ public class ModelMapperConfig {
                         item.getMenu().setPrice(item.getPricePerUnit());
                     }
                     return item;
+                });
+
+        // Đánh giá công khai chỉ hiện tên người gửi, không kèm email hoặc hồ sơ.
+        modelMapper.typeMap(Review.class, ReviewDTO.class)
+                .addMappings(mapping -> {
+                    mapping.map(review -> review.getUser().getName(), ReviewDTO::setUsername);
+                    mapping.map(review -> review.getMenu().getId(), ReviewDTO::setMenuId);
+                    mapping.map(review -> review.getMenu().getName(), ReviewDTO::setMenuName);
+                    mapping.map(review -> review.getOrder().getId(), ReviewDTO::setOrderId);
                 });
 
         return modelMapper;
