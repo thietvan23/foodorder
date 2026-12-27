@@ -39,6 +39,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import org.thymeleaf.TemplateEngine;
+import org.thymeleaf.context.Context;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -69,6 +70,7 @@ class OrderServiceTest {
     private final UserRepository users = mock(UserRepository.class);
     private final CurrentUserService current = mock(CurrentUserService.class);
     private final NotificationService notifications = mock(NotificationService.class);
+    private final TemplateEngine templates = mock(TemplateEngine.class);
     private final User customer = User.builder().id(42L).address("Hà Nội")
             .roles(List.of(new Role(1L, "USER"))).build();
     private final Menu menu = Menu.builder().id(7L).price(BigDecimal.TEN).build();
@@ -81,7 +83,8 @@ class OrderServiceTest {
         CartServiceImpl cartService = new CartServiceImpl(carts, mock(CartItemRepository.class),
                 modelMapper, current, users, mock(MenuRepository.class));
         service = new OrderServiceImpl(orders, items, users, modelMapper, carts, cartService, current,
-                notifications, mock(TemplateEngine.class));
+                notifications, templates);
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "basePaymentLink", "http://localhost:5173");
         when(current.getCurrentUserId()).thenReturn(42L);
         when(current.getCurrentUser()).thenReturn(customer);
         when(users.findForUpdateById(42L)).thenReturn(Optional.of(customer));
@@ -131,6 +134,11 @@ class OrderServiceTest {
         verify(carts).flush();
         verify(items).saveAll(any());
         verify(notifications).sendNotification(any(NotificationDTO.class));
+        org.mockito.ArgumentCaptor<Context> emailContext =
+                org.mockito.ArgumentCaptor.forClass(Context.class);
+        verify(templates).process(org.mockito.ArgumentMatchers.eq("order-confirmation"), emailContext.capture());
+        assertThat(emailContext.getValue().getVariable("paymentLink"))
+                .isEqualTo("http://localhost:5173/orders/51");
     }
 
     @Test

@@ -208,7 +208,8 @@ public class OrderServiceImpl implements OrderService {
         context.setVariable("totalItems", orderDTO.getOrderItems().size());
         context.setVariable("orderItems", orderDTO.getOrderItems());
         context.setVariable("totalAmount", orderDTO.getTotalAmount());
-        context.setVariable("paymentLink", basePaymentLink);
+        context.setVariable("paymentLink", basePaymentLink.replaceAll("/+$", "")
+                + "/orders/" + orderDTO.getId());
         context.setVariable("currentYear", Year.now().getValue());
 
         String htmlContent = templateEngine.process("order-confirmation", context);
