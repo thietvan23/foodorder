@@ -64,12 +64,16 @@ function profile(backToCart = false) {
  ${/^https?:\/\//.test(u.profileUrl) ? `<img class="avatar" alt="Ảnh đại diện" src="${esc(u.profileUrl)}">` : ""}
  ${field("name", "Họ tên", u.name)}${field("email", "Email", u.email, 'type="email" required')}
  ${field("phoneNumber", "Điện thoại", u.phoneNumber, 'type="tel" required')}${field("address", "Địa chỉ giao hàng", u.address)}
- <label>Ảnh đại diện (JPEG, PNG, WebP · tối đa 5 MB)<input type="file" name="imageFile" accept="image/jpeg,image/png,image/webp"></label>
+ <label>Ảnh đại diện (JPEG, PNG, WebP · tối đa 5 MB)<input id="profileImageFile" type="file" name="imageFile" accept="image/jpeg,image/png,image/webp"></label><img id="profileImagePreview" class="avatar" alt="Xem trước ảnh" src="${esc(u.profileUrl || "shop/placeholder.svg")}">
  <label>Mật khẩu mới (nếu muốn đổi)<input type="password" name="password" minlength="8" maxlength="72" autocomplete="new-password"></label>
  <label>Mật khẩu hiện tại khi đổi email hoặc mật khẩu<input type="password" name="currentPassword" maxlength="72" autocomplete="current-password"></label>
  <button class="primary">Lưu thay đổi</button></form>
  <button class="link" id="disable">Vô hiệu hóa tài khoản</button>`,
   );
+  $("#profileImageFile").onchange = (event) => {
+    const file = event.target.files[0];
+    if (file && file.size <= 5242880) $("#profileImagePreview").src = URL.createObjectURL(file);
+  };
   onSubmit("#profileForm", async (data) => {
     const emailChanged = data.get("email").trim().toLowerCase() !== u.email;
     if ((emailChanged || data.get("password")) && !data.get("currentPassword"))

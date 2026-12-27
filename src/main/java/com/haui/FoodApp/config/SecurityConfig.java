@@ -2,6 +2,9 @@ package com.haui.FoodApp.config;
 
 import com.haui.FoodApp.exception.CustomAccessDeniedHandler;
 import com.haui.FoodApp.exception.JwtAuthenticationEntryPoint;
+import com.haui.FoodApp.auth_users.controller.GoogleOAuth2FailureHandler;
+import com.haui.FoodApp.auth_users.controller.GoogleOAuth2SuccessHandler;
+import com.haui.FoodApp.auth_users.service.GoogleOidcUserService;
 import com.haui.FoodApp.security.CustomUserDetailsService;
 import com.haui.FoodApp.security.JwtAuthenticationFilter;
 import com.haui.FoodApp.security.JwtService;
@@ -10,6 +13,7 @@ import io.swagger.v3.oas.annotations.enums.SecuritySchemeType;
 import io.swagger.v3.oas.annotations.security.SecurityScheme;
 import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -20,6 +24,7 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
@@ -65,32 +70,37 @@ public class SecurityConfig {
                 .filter(origin -> !origin.isEmpty()).toList());
         cors.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         cors.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept"));
-        cors.setAllowCredentials(false);
+        cors.setAllowCredentials(true);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", cors);
         return source;
     }
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, AuthenticationManager manager,
+    SecurityFilterChain securityFilterChain(HttpSecurity http,
             JwtService jwt, CustomUserDetailsService users, JwtAuthenticationEntryPoint entryPoint,
             CustomAccessDeniedHandler deniedHandler, CorsConfigurationSource corsConfigurationSource,
-            @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver) throws Exception {
+            @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver,
+            ObjectProvider<ClientRegistrationRepository> registrationRepository,
+            ObjectProvider<GoogleOidcUserService> googleOidcUserService,
+            ObjectProvider<GoogleOAuth2SuccessHandler> googleSuccessHandler,
+            ObjectProvider<GoogleOAuth2FailureHandler> googleFailureHandler) throws Exception {
         JwtAuthenticationFilter filter = new JwtAuthenticationFilter(jwt, users, entryPoint, resolver);
-        return http
-                .authenticationManager(manager)
+        HttpSecurity configured = http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
                 .csrf(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable)
                 .requestCache(AbstractHttpConfigurer::disable)
-                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .exceptionHandling(errors -> errors.authenticationEntryPoint(entryPoint).accessDeniedHandler(deniedHandler))
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(GET, "/", "/index.html", "/shop/**").permitAll()
+                        .requestMatchers("/oauth2/**", "/login/oauth2/**").permitAll()
                         .requestMatchers(POST, "/api/auth/register", "/api/auth/login").permitAll()
+                        .requestMatchers(POST, "/api/auth/google/exchange").permitAll()
                         .requestMatchers(GET, "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs",
                                 "/v3/api-docs/**", "/v3/api-docs.yaml").permitAll()
                         .requestMatchers(GET, "/api/menu/**", "/api/categories/**", "/api/reviews/**").permitAll()
@@ -110,7 +120,15 @@ public class SecurityConfig {
                                 "/api/orders/order-item/{id:[0-9]+}").authenticated()
                         .requestMatchers(POST, "/api/payment/mock").authenticated()
                         .anyRequest().denyAll())
-                .addFilterBefore(filter, UsernamePasswordAuthenticationFilter.class)
-                .build();
+                .addFilterBefore(filter, UsernamePasswordAuthenticationFilter.class);
+        ClientRegistrationRepository registrations = registrationRepository.getIfAvailable();
+        if (registrations != null) {
+            configured.oauth2Login(oauth2 -> oauth2
+                    .clientRegistrationRepository(registrations)
+                    .userInfoEndpoint(userInfo -> userInfo.oidcUserService(googleOidcUserService.getObject()))
+                    .successHandler(googleSuccessHandler.getObject())
+                    .failureHandler(googleFailureHandler.getObject()));
+        }
+        return configured.build();
     }
 }

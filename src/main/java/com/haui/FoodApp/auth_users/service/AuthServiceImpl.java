@@ -14,6 +14,8 @@ import com.haui.FoodApp.role.entity.Role;
 import com.haui.FoodApp.role.repository.RoleRepository;
 import com.haui.FoodApp.security.AccountPrincipal;
 import com.haui.FoodApp.security.JwtService;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.hibernate.exception.ConstraintViolationException;
@@ -29,6 +31,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
+import java.util.Base64;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -37,6 +41,8 @@ import java.util.Locale;
 @RequiredArgsConstructor
 @Slf4j
 public class AuthServiceImpl implements AuthService {
+
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
@@ -135,6 +141,93 @@ public class AuthServiceImpl implements AuthService {
                 .message("Đăng nhập thành công")
                 .data(loginResponse)
                 .build();
+    }
+
+    @Override
+    @Transactional
+    public Response<LoginResponse> loginWithGoogle(String email, String googleName) {
+        if (email == null || email.isBlank()) {
+            throw new BadCredentialsException("Không thể xác thực tài khoản Google");
+        }
+
+        String normalizedEmail = email.strip().toLowerCase(Locale.ROOT);
+        User user = userRepository.findByEmail(normalizedEmail).orElseGet(() -> createGoogleUser(normalizedEmail, googleName));
+        if (!user.isActive()) {
+            throw new BadCredentialsException("Tài khoản không thể đăng nhập");
+        }
+
+        AccountPrincipal account = new AccountPrincipal(user);
+        String token = jwtService.generateToken(account);
+        UserDTO userDTO = modelMapper.map(user, UserDTO.class);
+        LoginResponse loginResponse = LoginResponse.builder()
+                .token(token)
+                .tokenType("Bearer")
+                .expiresIn(jwtService.getExpirationSeconds())
+                .user(userDTO)
+                .build();
+
+        log.info("Đăng nhập Google thành công, userId={}", user.getId());
+        return Response.<LoginResponse>builder()
+                .statusCode(HttpStatus.OK.value())
+                .message("Đăng nhập Google thành công")
+                .data(loginResponse)
+                .build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Response<LoginResponse> exchangeGoogleLogin(String token) {
+        Claims claims;
+        try {
+            claims = jwtService.verify(token);
+        } catch (JwtException | IllegalArgumentException exception) {
+            throw new BadCredentialsException("Phiên đăng nhập Google đã hết hạn hoặc không hợp lệ");
+        }
+
+        User user = userRepository.findByEmail(claims.getSubject())
+                .filter(User::isActive)
+                .orElseThrow(() -> new BadCredentialsException("Tài khoản không thể đăng nhập"));
+        AccountPrincipal account = new AccountPrincipal(user);
+        if (!jwtService.isValidFor(claims, account)) {
+            throw new BadCredentialsException("Phiên đăng nhập Google không hợp lệ");
+        }
+
+        LoginResponse loginResponse = LoginResponse.builder()
+                .token(token)
+                .tokenType("Bearer")
+                .expiresIn(jwtService.getExpirationSeconds())
+                .user(modelMapper.map(user, UserDTO.class))
+                .build();
+        return Response.<LoginResponse>builder()
+                .statusCode(HttpStatus.OK.value())
+                .message("Đăng nhập Google thành công")
+                .data(loginResponse)
+                .build();
+    }
+
+    private User createGoogleUser(String email, String googleName) {
+        Role userRole = roleRepository.findByRole("USER")
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy vai trò USER"));
+        byte[] randomPassword = new byte[32];
+        SECURE_RANDOM.nextBytes(randomPassword);
+        String name = googleName == null || googleName.isBlank()
+                ? email.substring(0, email.indexOf('@'))
+                : googleName.strip();
+        if (name.length() > 255) {
+            name = name.substring(0, 255);
+        }
+
+        User newUser = User.builder()
+                .name(name)
+                .email(email)
+                .password(passwordEncoder.encode(Base64.getUrlEncoder().withoutPadding().encodeToString(randomPassword)))
+                .isActive(true)
+                .roles(new ArrayList<>(List.of(userRole)))
+                .build();
+
+        User savedUser = userRepository.saveAndFlush(newUser);
+        log.info("Tạo tài khoản từ Google, userId={}", savedUser.getId());
+        return savedUser;
     }
 
     private void checkPasswordLength(String password) {

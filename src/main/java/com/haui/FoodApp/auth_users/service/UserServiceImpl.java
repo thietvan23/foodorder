@@ -47,7 +47,7 @@ public class UserServiceImpl implements UserService {
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
-    private final AwsS3Service awsS3Service;
+    private final com.haui.FoodApp.service.CloudinaryService cloudinaryService;
     private final ModelMapper modelMapper;
     private final NotificationService notificationService;
     private final TemplateEngine templateEngine;
@@ -130,16 +130,16 @@ public class UserServiceImpl implements UserService {
 
         if (imageFile != null) {
             String previousUrl = user.getProfileUrl();
-            String newUrl = awsS3Service.uploadProfileImage(imageFile);
+            String newUrl = cloudinaryService.upload(imageFile, "profile");
 
             // Chỉ xóa ảnh khi biết chắc kết quả của transaction PostgreSQL.
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCompletion(int status) {
                     if (status == STATUS_COMMITTED && previousUrl != null) {
-                        awsS3Service.deleteProfileImage(previousUrl);
+                        cloudinaryService.delete(previousUrl);
                     } else if (status == STATUS_ROLLED_BACK) {
-                        awsS3Service.deleteProfileImage(newUrl);
+                        cloudinaryService.delete(newUrl);
                     }
                 }
             });

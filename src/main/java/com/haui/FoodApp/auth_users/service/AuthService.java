@@ -11,4 +11,8 @@ public interface AuthService {
     Response<UserDTO> register(RegisterRequest registerRequest);
 
     Response<LoginResponse> login(LoginRequest loginRequest);
+
+    Response<LoginResponse> loginWithGoogle(String email, String name);
+
+    Response<LoginResponse> exchangeGoogleLogin(String token);
 }

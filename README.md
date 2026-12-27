@@ -17,7 +17,9 @@ mvn test
 mvn spring-boot:run
 ```
 
-Giữ cùng JWT_SECRET để tiếp tục dùng token sau khi khởi động lại. Chỉ bật mock-payment khi thử nghiệm. Xem [Swagger](http://localhost:8090/swagger-ui/index.html) và [hướng dẫn xác thực](docs/SECURITY.md). Tải ảnh cần cấu hình AWS S3 theo [hướng dẫn tài khoản](docs/PHASE2.md).
+Giữ cùng JWT_SECRET để tiếp tục dùng token sau khi khởi động lại. Chỉ bật mock-payment khi thử nghiệm. Xem [Swagger](http://localhost:8090/swagger-ui/index.html) và [hướng dẫn xác thực](docs/SECURITY.md). Tải ảnh cần đặt `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` và `CLOUDINARY_API_SECRET` trong môi trường chạy backend.
+
+Đăng nhập Google dùng các biến `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `FRONTEND_BASE_URL`, `OAUTH2_COOKIE_SECURE` và `CORS_ALLOWED_ORIGINS`. Xem [hướng dẫn cấu hình Google OAuth](docs/GOOGLE_OAUTH.md). Không đặt Client Secret ở frontend.
 
 ## Đánh giá và email
 

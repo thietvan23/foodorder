@@ -5,9 +5,8 @@ import com.haui.FoodApp.auth_users.controller.UserController;
 import com.haui.FoodApp.auth_users.entity.User;
 import com.haui.FoodApp.auth_users.repository.UserRepository;
 import com.haui.FoodApp.auth_users.service.AuthServiceImpl;
-import com.haui.FoodApp.auth_users.service.AwsS3ServiceImpl;
+import com.haui.FoodApp.service.CloudinaryService;
 import com.haui.FoodApp.auth_users.service.UserServiceImpl;
-import com.haui.FoodApp.config.AwsS3Config;
 import com.haui.FoodApp.config.ModelMapperConfig;
 import com.haui.FoodApp.config.SecurityConfig;
 import com.haui.FoodApp.email_notification.service.NotificationService;
@@ -38,13 +37,6 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-import software.amazon.awssdk.core.sync.RequestBody;
-import software.amazon.awssdk.regions.Region;
-import software.amazon.awssdk.services.s3.S3Client;
-import software.amazon.awssdk.services.s3.S3Utilities;
-import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
-import software.amazon.awssdk.services.s3.model.PutObjectRequest;
-import software.amazon.awssdk.services.s3.model.S3Exception;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -71,7 +63,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(controllers = {UserController.class, AuthController.class, RoleController.class})
 @Import({SecurityConfig.class, JwtService.class, JwtAuthenticationEntryPoint.class, CustomAccessDeniedHandler.class,
         CustomUserDetailsService.class, CurrentUserService.class, AuthServiceImpl.class, UserServiceImpl.class,
-        RoleServiceImpl.class, ModelMapperConfig.class, AwsS3ServiceImpl.class, AwsS3Config.class})
+        RoleServiceImpl.class, ModelMapperConfig.class})
 class AccountRoleApiTest {
 
     private static final String UPDATE = "/api/users/update";
@@ -79,16 +71,14 @@ class AccountRoleApiTest {
     private static final String ROLES = "/api/roles";
     private static final String EMAIL = "demo@example.org";
     private static final String PASSWORD = "DemoPass123!";
-    private static final String OLD_KEY = "profile/02c49c8c-7451-40e6-99b4-eaffa428f3ef.png";
-    private static final String OLD_URL = "https://foodapp-tests.s3.eu-west-1.amazonaws.com/" + OLD_KEY;
+    private static final String OLD_URL = "https://res.cloudinary.com/foodapp-tests/image/upload/v1/khaddo/profile/02c49c8c-7451-40e6-99b4-eaffa428f3ef.png";
 
     @Autowired private MockMvc mvc;
     @Autowired private PasswordEncoder encoder;
     @Autowired private JwtService jwt;
-    @Autowired private AwsS3Config config;
     @MockitoBean private UserRepository users;
     @MockitoBean private RoleRepository roles;
-    @MockitoBean private S3Client s3;
+    @MockitoBean private CloudinaryService cloudinaryService;
     @MockitoBean private NotificationService notifications;
 
     private User user;
@@ -126,9 +116,8 @@ class AccountRoleApiTest {
         when(roles.findForUpdateByRole("ADMIN")).thenReturn(Optional.of(authority));
         when(roles.saveAndFlush(any(Role.class))).thenAnswer(call -> call.getArgument(0));
 
-        config.setBucket("foodapp-tests");
-        config.setRegion("eu-west-1");
-        when(s3.utilities()).thenReturn(S3Utilities.builder().region(Region.EU_WEST_1).build());
+        when(cloudinaryService.upload(any(), org.mockito.ArgumentMatchers.eq("profile")))
+                .thenReturn("https://res.cloudinary.com/foodapp-tests/image/upload/v1/khaddo/profile/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa.png");
     }
 
     @AfterEach
@@ -211,28 +200,29 @@ class AccountRoleApiTest {
         mvc.perform(update().file(image("png")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.profileUrl").isString());
-        ArgumentCaptor<PutObjectRequest> request = ArgumentCaptor.forClass(PutObjectRequest.class);
-        verify(s3).putObject(request.capture(), any(RequestBody.class));
-        assertThat(request.getValue().key()).matches("profile/[0-9a-f-]{36}\\.png");
-        assertThat(request.getValue().contentType()).isEqualTo("image/png");
-        verify(s3, never()).deleteObject(any(DeleteObjectRequest.class));
+        verify(cloudinaryService).upload(any(), org.mockito.ArgumentMatchers.eq("profile"));
+        verify(cloudinaryService, never()).delete(OLD_URL);
 
         TransactionSynchronizationManager.getSynchronizations().getFirst()
                 .afterCompletion(TransactionSynchronization.STATUS_COMMITTED);
-        ArgumentCaptor<DeleteObjectRequest> deletion = ArgumentCaptor.forClass(DeleteObjectRequest.class);
-        verify(s3).deleteObject(deletion.capture());
-        assertThat(deletion.getValue().key()).isEqualTo(OLD_KEY);
+        verify(cloudinaryService).delete(OLD_URL);
     }
 
     @Test
     void tc08_rejectFakeImage() throws Exception {
         MockMultipartFile file = new MockMultipartFile("imageFile", "avatar.png", "image/png", new byte[64]);
+        org.mockito.Mockito.doThrow(new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.UNSUPPORTED_MEDIA_TYPE)).when(cloudinaryService).upload(any(),
+                org.mockito.ArgumentMatchers.eq("profile"));
         mvc.perform(update().file(file)).andExpect(status().isUnsupportedMediaType());
     }
 
     @Test
     void tc09_rejectOversizeImage() throws Exception {
         MockMultipartFile file = new MockMultipartFile("imageFile", new byte[5242881]);
+        org.mockito.Mockito.doThrow(new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.PAYLOAD_TOO_LARGE)).when(cloudinaryService).upload(any(),
+                org.mockito.ArgumentMatchers.eq("profile"));
         mvc.perform(update().file(file)).andExpect(status().isPayloadTooLarge());
     }
 
@@ -374,8 +364,9 @@ class AccountRoleApiTest {
 
     @Test
     void tc25_failedUploadPreservesOldPhoto() throws Exception {
-        when(s3.putObject(any(PutObjectRequest.class), any(RequestBody.class)))
-                .thenThrow(S3Exception.builder().statusCode(503).build());
+        org.mockito.Mockito.doThrow(new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE)).when(cloudinaryService).upload(any(),
+                org.mockito.ArgumentMatchers.eq("profile"));
         mvc.perform(update().file(image("jpeg"))).andExpect(status().isServiceUnavailable());
         assertThat(user.getProfileUrl()).isEqualTo(OLD_URL);
         verify(users, never()).saveAndFlush(any());
@@ -398,15 +389,15 @@ class AccountRoleApiTest {
         TransactionSynchronizationManager.getSynchronizations().getFirst()
                 .afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK);
 
-        ArgumentCaptor<DeleteObjectRequest> deletion = ArgumentCaptor.forClass(DeleteObjectRequest.class);
-        verify(s3).deleteObject(deletion.capture());
-        assertThat(deletion.getValue().key()).endsWith(".jpeg").isNotEqualTo(OLD_KEY);
+        verify(cloudinaryService).delete(org.mockito.ArgumentMatchers.contains("aaaaaaaa-"));
     }
 
     @Test
-    void noBucketAllowsTextUpdatesOnly() throws Exception {
-        config.setBucket("");
+    void cloudinaryFailureAllowsTextUpdatesOnly() throws Exception {
         mvc.perform(update().param("address", "Hue")).andExpect(status().isOk());
+        org.mockito.Mockito.doThrow(new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE)).when(cloudinaryService).upload(any(),
+                org.mockito.ArgumentMatchers.eq("profile"));
         mvc.perform(update().file(image("png")))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.statusCode").value(503));

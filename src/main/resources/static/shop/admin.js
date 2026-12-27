@@ -294,6 +294,7 @@ async function editor(kind, row) {
               'type="number" min="0.01" step="0.01" required',
             ) +
             `<label>Danh mục<select required name="categoryId">${catalog.map((c) => `<option value="${c.id}" ${record.categoryId === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>` +
+            `<label>Ảnh món ăn (JPEG, PNG, WebP · tối đa 5 MB)<input id="menuImageFile" type="file" accept="image/jpeg,image/png,image/webp"></label><img id="menuImagePreview" class="photo" alt="Xem trước ảnh" src="${esc(record.imageUrl || "shop/placeholder.svg")}">` +
             field(
               "imageUrl",
               "Đường dẫn ảnh",
@@ -305,11 +306,32 @@ async function editor(kind, row) {
     (row ? "Sửa " : "Thêm ") + pages[kind][0].toLowerCase(),
     `<form id="editor">${fields}<button class="primary">Lưu</button></form>`,
   );
+  if (dish) {
+    const picker = $("#menuImageFile");
+    const previewImage = $("#menuImagePreview");
+    picker.onchange = () => {
+      const file = picker.files[0];
+      if (!file) return;
+      if (file.size > 5242880) {
+        picker.value = "";
+        toast("Ảnh không được vượt quá 5 MB.");
+        return;
+      }
+      previewImage.src = URL.createObjectURL(file);
+    };
+  }
   onSubmit("#editor", async (data) => {
     const body = Object.fromEntries(data);
     if (dish) {
       body.categoryId = Number(body.categoryId);
       body.price = Number(body.price);
+      const imageFile = data.get("menuImageFile");
+      if (imageFile?.size) {
+        const upload = new FormData();
+        upload.append("imageFile", imageFile);
+        body.imageUrl = await api("menu/image", "POST", upload);
+      }
+      delete body.menuImageFile;
     }
     if (row && !dish) body.id = row.id;
     await api(

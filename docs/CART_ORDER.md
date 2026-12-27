@@ -25,7 +25,7 @@ Lịch sử chỉ trả đơn của người đăng nhập. Chủ đơn và ADMI
 | PUT | `/api/menu/{id}` | ADMIN, multipart/form-data |
 | DELETE | `/api/menu/{id}` | ADMIN |
 
-Category nhận `name` và `description`. Menu nhận `name`, `description`, `price`, `categoryId` và có thể nhận trường `imageFile` từ FE. API Menu không tải file lên AWS S3. Món mới không có `imageUrl`, cập nhật món giữ URL đang lưu. Phản hồi Menu chứa `categoryId` đúng cấu trúc type FE.
+Category nhận `name` và `description`. API tạo/cập nhật Menu tiếp tục nhận `name`, `description`, `price`, `categoryId` và `imageUrl` như JSON. Quản trị viên có thể tải ảnh lên `POST /api/menu/image` bằng multipart field `imageFile`; backend trả URL Cloudinary để lưu vào `imageUrl`. Phản hồi Menu chứa `categoryId` đúng cấu trúc type FE.
 
 | Method | Đường dẫn | Truy cập |
 |---|---|---|

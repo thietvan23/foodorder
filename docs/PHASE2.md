@@ -27,7 +27,7 @@ curl -X PUT http://localhost:8090/api/users/update \
   -F "imageFile=@avatar.png"
 ```
 
-Chỉ gửi những trường muốn thay đổi. Bỏ dòng `imageFile` để sửa văn bản khi chưa có S3. Tên, email, điện thoại và địa chỉ tối đa 255 ký tự. Không gửi chuỗi trống để xóa dữ liệu. Các trường ID, quyền, trạng thái, thời gian và URL ảnh do máy chủ quản lý. Dữ liệu gửi thêm cho các trường đó không được ghi.
+Chỉ gửi những trường muốn thay đổi. Bỏ dòng `imageFile` để sửa văn bản mà không đổi ảnh. Tên, email, điện thoại và địa chỉ tối đa 255 ký tự. Không gửi chuỗi trống để xóa dữ liệu. Các trường ID, quyền, trạng thái, thời gian và URL ảnh do máy chủ quản lý. Dữ liệu gửi thêm cho các trường đó không được ghi.
 
 ```json
 {
@@ -98,17 +98,16 @@ POST bỏ qua ID do client gửi. PUT cần ID dương. Hệ thống giữ nguy�
 | 413 | Ảnh vượt 5 MiB, kích thước giải mã vượt 16 triệu điểm ảnh hoặc request vượt giới hạn multipart |
 | 415 | Sai kiểu nội dung hoặc không giải mã được JPEG, PNG, WebP |
 | 500 | Lỗi hệ thống ngoài dự kiến |
-| 503 | Chưa cấu hình S3, không lưu được ảnh hoặc URL dài hơn 255 ký tự |
+| 503 | Chưa cấu hình Cloudinary hoặc dịch vụ lưu trữ ảnh không khả dụng |
 
 Ví dụ xóa vai trò đã gán trả `{"statusCode":409,"message":"Vai trò đang được sử dụng"}`.
 
-## Cấu hình ảnh đại diện
+## Cấu hình ảnh Cloudinary
 
-- Đặt `AWS_S3_BUCKET` và `AWS_REGION` cho tiến trình Spring Boot. Không có hai giá trị này, cập nhật văn bản vẫn hoạt động và ảnh hợp lệ trả 503.
-- Cấp danh tính AWS bằng [chuỗi thông tin xác thực mặc định của AWS SDK Java](https://docs.aws.amazon.com/sdk-for-java/latest/developer-guide/credentials-chain.html). Có thể dùng IAM role hoặc profile phát triển. Không ghi thông tin xác thực vào repository.
-- Quyền cần cho luồng lưu và dọn ảnh là `s3:PutObject` và `s3:DeleteObject` trên `arn:aws:s3:::<bucket>/profile/*`. Ứng dụng không tự thay đổi ACL hay chính sách bucket. URL trả về là URL đối tượng thông thường. Với bucket riêng tư, khả năng đọc ảnh phụ thuộc chính sách truy cập.
-- Tệp tối đa 5 MiB (5.242.880 byte), request multipart tối đa 6 MiB. Backend nhận diện và giải mã ảnh bằng ImageIO, dùng TwelveMonkeys cho WebP. Có giới hạn bổ sung 16 triệu điểm ảnh để tránh cấp phát quá nhiều bộ nhớ khi giải nén.
-- Tên khóa có dạng `profile/<UUID>.jpeg`, `.png` hoặc `.webp`. Khi transaction commit mới xóa ảnh cũ thuộc bucket và đúng mẫu khóa. Khi rollback thì xóa ảnh mới. Nếu S3 từ chối thao tác dọn dẹp, hệ thống ghi cảnh báo kèm khóa đối tượng để xử lý lại. Chưa có tác vụ tự động thử lại khi tiến trình dừng đột ngột hoặc S3 mất kết nối.
+- Đặt `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` và `CLOUDINARY_API_SECRET` trong môi trường tiến trình Spring Boot. Khi thiếu cấu hình, cập nhật thông tin hồ sơ không kèm ảnh vẫn hoạt động; upload trả 503.
+- Không commit API Secret, không đưa secret vào frontend và không bật log giá trị cấu hình. Railway cần đặt ba biến này trong Variables của service backend.
+- Tệp tối đa 5 MiB (5.242.880 byte), request multipart tối đa 6 MiB. Backend nhận diện và giải mã JPEG, PNG, WebP bằng ImageIO/TwelveMonkeys và giới hạn 16 triệu điểm ảnh.
+- Ảnh đại diện và món ăn được lưu trong folder `khaddo/profile` và `khaddo/menus`. Ảnh cũ chỉ được dọn sau khi transaction lưu URL mới commit thành công; lỗi upload không đổi URL đang lưu. Ảnh hiện có ở AWS giữ nguyên URL và tiếp tục được hiển thị.
 
 ## Chạy Postman
 
@@ -119,7 +118,7 @@ Ví dụ xóa vai trò đã gán trả `{"statusCode":409,"message":"Vai trò đ
 3. Chạy **02** với kho ảnh thử nghiệm. Chọn tệp tại Body → form-data nếu Postman không tự tìm thấy. `avatar.png` là PNG hợp lệ, `invalid.png` là tệp văn bản đổi đuôi và `oversize.png` là tệp 5.242.881 byte. Các tệp này do môi trường kiểm thử cung cấp.
 4. Trước nhóm **03**, đặt `assignedRoleId` là ID vai trò tùy chỉnh đã gán cho ít nhất một người dùng thử. Không chọn USER hoặc ADMIN cho TC21. Chọn `roleName` và `renamedRole` chưa tồn tại. Nhóm này đăng nhập ADMIN và kiểm tra các thao tác vai trò.
 5. Chỉ chạy nhóm **05** khi đã xác nhận database thử nghiệm có đúng một ADMIN hoạt động. Nếu có nhiều ADMIN, request sẽ vô hiệu hóa ADMIN đang đăng nhập.
-6. Chạy **06** khi S3 không khả dụng, trước khi vô hiệu hóa USER. Có thể khởi động lại ứng dụng với cùng database và JWT_SECRET, bỏ cấu hình bucket. Dùng lại ảnh hợp lệ để kiểm tra 503 và URL cũ.
+6. Có thể bỏ các biến Cloudinary để xác nhận upload trả 503 trong khi cập nhật văn bản vẫn hoạt động. Đặt lại đủ ba biến trước khi kiểm tra upload thật.
 7. Chạy **04** cuối cùng. Nhóm này vô hiệu hóa USER vừa tạo và kiểm tra đăng nhập lại, JWT cũ, danh sách người dùng. Xóa các giá trị bí mật sau khi kiểm thử.
 
 ## Kết quả thực tế
@@ -133,7 +132,7 @@ Build bằng Java 21, Maven trên bản sao đã đối chiếu mã nguồn đ�
 | JUnit | 33 test hồi quy và 30 test tài khoản, vai trò gồm TC01–TC26 cùng 4 test bổ sung |
 | Newman với JAR và PostgreSQL tạm | 37 request, 86 kiểm tra đạt, không có lỗi |
 | Xung đột dữ liệu đồng thời | Đổi trùng email nhận 200 và 409. Tạo trùng vai trò nhận 201 và 409. Hai ADMIN cùng tự vô hiệu hóa nhận 200 và 409, còn đúng một ADMIN hoạt động |
-| Ảnh | Đã thử lưu và thay PNG, JPEG, WebP bằng AWS SDK với S3rver cục bộ. Đã kiểm tra xóa ảnh sau commit và dọn ảnh mới khi PostgreSQL rollback do trùng email |
+| Ảnh | Bộ test kiểm tra ảnh hồ sơ dùng mock Cloudinary. Chưa chạy upload thật lên Cloudinary; cần cấu hình credentials trong môi trường riêng để kiểm tra |
 | Bảo toàn dữ liệu | Đã kiểm tra đơn, chi tiết đơn, thanh toán, đánh giá, vai trò, giỏ và dòng giỏ vẫn còn sau vô hiệu hóa |
 
 Chưa kiểm tra với bucket AWS thật. UC05 gửi email xác nhận khi đã [cấu hình SMTP](REVIEW_EMAIL.md). Chưa có API gán vai trò cho người dùng. Không thay đổi nghiệp vụ giỏ hàng, đơn hàng hoặc thanh toán.
@@ -145,7 +144,7 @@ Các đường dẫn Java chính tính từ `src/main/java/com/haui/FoodApp/`.
 | Tệp tạo mới | Chức năng |
 |---|---|
 | `auth_users/dto/UpdateUserRequest.java` | Dữ liệu được phép cập nhật |
-| `auth_users/service/AwsS3Service.java`, `auth_users/service/AwsS3ServiceImpl.java`, `config/AwsS3Config.java` | Kiểm tra ảnh và lưu trữ |
+| `config/CloudinaryConfig.java`, `service/CloudinaryService.java` | Kiểm tra, upload và dọn ảnh Cloudinary |
 | `role/dto/RoleDTO.java`, `role/controller/RoleController.java`, `role/service/RoleService.java`, `role/service/RoleServiceImpl.java` | Quản lý vai trò |
 | `src/test/java/com/haui/FoodApp/security/AccountRoleApiTest.java` | Kiểm thử giai đoạn 2 |
 | `postman/FoodApp-UC04-UC07.postman_collection.json`, `docs/PHASE2.md` | Collection và hướng dẫn |

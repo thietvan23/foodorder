@@ -7,7 +7,7 @@ import com.haui.FoodApp.auth_users.entity.User;
 import com.haui.FoodApp.auth_users.repository.UserRepository;
 import com.haui.FoodApp.auth_users.dto.UserDTO;
 import com.haui.FoodApp.auth_users.service.AuthServiceImpl;
-import com.haui.FoodApp.auth_users.service.AwsS3Service;
+import com.haui.FoodApp.service.CloudinaryService;
 import com.haui.FoodApp.auth_users.service.UserServiceImpl;
 import com.haui.FoodApp.carts.Service.CartServiceImpl;
 import com.haui.FoodApp.carts.controller.CartController;
@@ -41,6 +41,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.servlet.http.Cookie;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -119,7 +120,7 @@ class SecurityApiTest {
     @Autowired JwtService jwt;
     @Autowired ModelMapper modelMapper;
     @Autowired PasswordEncoder encoder;
-    @MockitoBean AwsS3Service awsS3Service;
+    @MockitoBean CloudinaryService cloudinaryService;
     @MockitoBean UserRepository users;
     @MockitoBean RoleRepository roles;
     @MockitoBean OrderRepository orders;
@@ -174,6 +175,20 @@ class SecurityApiTest {
     private ResultActions login(String email, String password) throws Exception {
         return mvc.perform(post("/api/auth/login").contentType(APPLICATION_JSON)
                 .content(json.writeValueAsBytes(Map.of("email", email, "password", password))));
+    }
+
+    @Test
+    void googleExchangeReturnsJwtAndExpiresHttpOnlyExchangeCookie() throws Exception {
+        String exchangeToken = jwt.generateToken(new AccountPrincipal(user));
+        mvc.perform(post("/api/auth/google/exchange")
+                        .cookie(new Cookie("khaddo_google_exchange", exchangeToken))
+                        .contentType(APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.token").value(exchangeToken))
+                .andExpect(jsonPath("$.data.user.email").value(EMAIL))
+                .andExpect(header().string("Set-Cookie", org.hamcrest.Matchers.containsString("Max-Age=0")))
+                .andExpect(header().string("Set-Cookie", org.hamcrest.Matchers.containsString("HttpOnly")));
     }
 
     @Test

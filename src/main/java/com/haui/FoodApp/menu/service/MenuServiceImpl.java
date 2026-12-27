@@ -14,6 +14,9 @@ import org.modelmapper.ModelMapper;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import com.haui.FoodApp.service.CloudinaryService;
 
 import java.util.List;
 
@@ -26,6 +29,7 @@ public class MenuServiceImpl implements MenuService {
     private final MenuRepository menuRepository;
     private final CategoryRepository categoryRepository;
     private final ModelMapper modelMapper;
+    private final CloudinaryService cloudinaryService;
 
     @Override
     public Response<List<MenuDTO>> getMenus(Long categoryId, String search) {
@@ -75,7 +79,17 @@ public class MenuServiceImpl implements MenuService {
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy danh mục"));
         menu.setName(request.getName().strip());
         if (request.getImageUrl() != null) {
-            menu.setImageUrl(request.getImageUrl().strip());
+            String previousUrl = menu.getImageUrl();
+            String newUrl = request.getImageUrl().strip();
+            menu.setImageUrl(newUrl);
+            if (!newUrl.equals(previousUrl)) {
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void afterCompletion(int status) {
+                        if (status == STATUS_COMMITTED) cloudinaryService.delete(previousUrl);
+                    }
+                });
+            }
         }
         menu.setDescription(request.getDescription());
         menu.setPrice(request.getPrice());
@@ -95,6 +109,15 @@ public class MenuServiceImpl implements MenuService {
             throw new ConflictException("Không thể xóa món ăn đang được đơn hàng hoặc đánh giá tham chiếu");
         }
         menuRepository.delete(menu);
+        String imageUrl = menu.getImageUrl();
+        if (imageUrl != null) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    if (status == STATUS_COMMITTED) cloudinaryService.delete(imageUrl);
+                }
+            });
+        }
         return Response.<Void>builder().statusCode(HttpStatus.OK.value())
                 .message("Xóa món ăn thành công").build();
     }
